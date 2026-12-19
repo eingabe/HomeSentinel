@@ -4,6 +4,16 @@
 
 HomeSentinel records BLE observations from Home Assistant's existing Bluetooth scanners, including proxies. It requires no cloud credentials or ESPHome firmware changes. It is not a reliable means of identifying people.
 
+## Quick installation
+
+1. **Download HomeSentinel.** Click the first button, confirm your Home Assistant address if prompted, then start the download in Marketplace or HACS.
+2. **Restart Home Assistant.** Wait for the interface to become available again.
+3. **Set up HomeSentinel.** Click the second button and confirm the setup dialog. Skip this step when updating.
+
+[![Open HomeSentinel in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![Set up HomeSentinel in Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
+
+**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.1/HomeSentinel-0.9.1.zip) and install manually.
+
 ## Installation and direct upgrade from 0.2.2 or later
 
 1. Back up Home Assistant including /config/homesentinel.sqlite3 and store the backup outside the VM. Stop HA before making a standalone file copy of SQLite.

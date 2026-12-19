@@ -4,6 +4,16 @@
 
 HomeSentinel bündelt BLE-Sichtungen aus Home Assistant. Die Daten bleiben lokal. Die Integration benötigt weder einen Cloud-Zugang noch eine neue ESPHome-Firmware. Wechselnde Adressen, Empfangslücken und Reflexionen begrenzen die Aussagekraft. Ein Funksignal belegt weder die Identität noch den genauen Aufenthaltsort einer Person.
 
+## Schnellinstallation
+
+1. **HomeSentinel herunterladen.** Den ersten Button anklicken, die eigene Home-Assistant-Adresse bei Bedarf bestätigen und im Marketplace oder in HACS den Download starten.
+2. **Home Assistant neu starten.** Warten, bis die Oberfläche wieder erreichbar ist.
+3. **HomeSentinel einrichten.** Den zweiten Button anklicken und den Dialog bestätigen. Bei einem Update entfällt dieser Schritt.
+
+[![HomeSentinel im Marketplace öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![HomeSentinel in Home Assistant einrichten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
+
+**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.1/HomeSentinel-0.9.1.zip) und manuell installieren.
+
 ## Installation und Update ab 0.2.2
 
 1. **Vor dem Update Home Assistant sichern.** Die Datei `/config/homesentinel.sqlite3` muss in der Sicherung enthalten sein. Für eine separate Dateikopie Home Assistant vorher stoppen. Bei Verwendung der HA-Backup-Funktion die Sicherung außerhalb der VM aufbewahren.

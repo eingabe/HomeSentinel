@@ -2,7 +2,13 @@
 
 # HomeSentinel · Bluetooth für Home Assistant
 
-[Deutsch](README.de.md) · [English](README.en.md) · [Download v0.9.1](../../releases/tag/v0.9.1)
+[Deutsch](README.de.md) · [English](README.en.md) · [Download v0.9.1](https://github.com/eingabe/HomeSentinel/releases/tag/v0.9.1)
+
+[![HomeSentinel im Marketplace öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![HomeSentinel in Home Assistant einrichten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
+
+**DE** · Im Marketplace oder in HACS herunterladen → Home Assistant neu starten → Integration hinzufügen. [Anleitung](README.de.md#schnellinstallation)
+
+**EN** · Download in Marketplace or HACS → Restart Home Assistant → Add the integration. [Instructions](README.en.md#quick-installation)
 
 ## Deutsch
 
@@ -28,6 +34,6 @@ Which Bluetooth devices can Home Assistant hear right now? Which scanner last de
 
 ## 0.9.1 · Vorabversion / Pre-release
 
-Zielversion ist Home Assistant Core 2026.12.2. Die Installation erfolgt manuell. Empfangsstärken liefern nur grobe Entfernungsschätzungen. Wechselnde Adressen können mehrere Einträge für dasselbe Gerät erzeugen.
+Zielversion ist Home Assistant Core 2026.12.2. [Manueller ZIP-Download](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.1/HomeSentinel-0.9.1.zip). Empfangsstärken liefern nur grobe Entfernungsschätzungen. Wechselnde Adressen können mehrere Einträge für dasselbe Gerät erzeugen.
 
-Targets Home Assistant Core 2026.12.2. Install manually. Signal strength provides only rough distance estimates. A single device may appear under several rotating addresses.
+Targets Home Assistant Core 2026.12.2. [Manual ZIP download](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.1/HomeSentinel-0.9.1.zip). Signal strength provides only rough distance estimates. A single device may appear under several rotating addresses.

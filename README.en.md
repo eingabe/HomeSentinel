@@ -1,4 +1,4 @@
-# HomeSentinel 0.9.2 · Bluetooth
+# HomeSentinel 0.10.0 · Bluetooth
 
 [Deutsche Anleitung](README.de.md)
 
@@ -12,13 +12,13 @@ HomeSentinel records BLE observations from Home Assistant's existing Bluetooth s
 
 [![Open HomeSentinel in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![Set up HomeSentinel in Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.2/HomeSentinel-0.9.2.zip) and install manually.
+**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.10.0/HomeSentinel-0.10.0.zip) and install manually.
 
 ## Installation and direct upgrade from 0.2.2 or later
 
 1. Back up Home Assistant including /config/homesentinel.sqlite3 and store the backup outside the VM. Stop HA before making a standalone file copy of SQLite.
 2. Extract the ZIP and copy only custom_components/homesentinel to /config/custom_components/homesentinel. Keep the existing database and integration entry. Restart HA and hard-refresh your browser.
-3. For a new installation, add HomeSentinel under Settings → Devices & services. Target core version is 2026.12.2. Existing profiles and visits migrate automatically to schema 4. Replay starts with new observations. To revert, restore the previous files and database together.
+3. For a new installation, add HomeSentinel under Settings → Devices & services. Target core version is 2026.12.2. Existing profiles and visits migrate automatically to schema 5. Replay starts with new observations. To revert, restore the previous files and database together.
 4. Open /homesentinel as an administrator. The sidebar entry can be hidden in integration options. The panel remains reachable by URL and from general options.
 
 ## Configuration
@@ -29,9 +29,9 @@ Defaults are 60 seconds for scanner timeout, 120 seconds for global offline, 30 
 
 ## Panel
 
-Overview filters the latest 500 visits. Uncheck the latest-only option to see earlier visits. Devices includes retained addresses and profiles. Open Details to see up to 1,000 visits, previous sightings, confirmed receiver and signal estimates. Edit the alias, description and category or enable an individual HA presence sensor. Clearing both text fields and selecting Unknown removes the profile. Ignored devices remain visible but do not produce regular HA events.
+Overview filters the latest 500 visits. Uncheck the latest-only option to see earlier visits. Devices includes retained addresses and profiles. Open Details to see the latest 1,000 visits with an option to load more, previous sightings, confirmed receiver and signal estimates. Edit the alias, description and category or enable an individual HA presence sensor. Clearing both text fields and selecting Unknown removes the profile. Ignored devices remain visible but do not produce regular HA events.
 
-Events filters the last 500 entries, including muted observations. Statistics includes hourly visit starts, daily reception counts and scanner status. Learning distinguishes recurring, one-time and night-only signals. Night is 22:00–06:00 in the HA time zone. Daily summaries use UTC.
+Events loads 500 entries at a time, including muted observations. Statistics includes hourly visit starts, daily reception counts and scanner status. Learning sessions are explained below. Night is 22:00–06:00 in the HA time zone. Daily summaries use UTC.
 
 For Maps, upload a floor plan, set its width in metres or calibrate two points. Select a scanner, enable editing, tap or drag to place it, then save. Maps are shared through local storage on the HA host. Up to 12 rasterized plans and 6 MB of encoded data are supported. Select one address to see rings. Dashed limits illustrate ±6 dB, not a confidence interval. Heat shows reception at scanners, not a person's position. Load a time range for replay, up to 20,000 signal rows per request. Current calibration and interval settings apply.
 
@@ -52,3 +52,13 @@ Address changes can split a device into multiple records. Company IDs may descri
 Upgrade directly from 0.8.2 using the steps above. Existing maps and settings are retained. Live and replay show category tags at the strongest mapped receiver with up to five tags per scanner and a scrollable device list. Tap a tag outside edit mode or select a list entry to isolate it. Clear selection returns to the overview. Last sightings uses the most recent 500 visits. Ignored devices are hidden by default.
 
 Enable estimates only after calibrating your receivers and map scale. Estimates apply to Own profiles. One receiver gives rings for a selected device, two can yield alternative intersections, and three or more give an approximate fit with a heuristic uncertainty circle. Readings are grouped within ten seconds of the latest live sample or by replay interval. Poor geometry, inconsistent distances and off-map estimates revert to receiver tags. No external map provider is contacted.
+
+## Learning sessions in 0.10.0
+
+Start a fresh session after upgrading. You can pause, resume, extend by 24 hours at a time or stop. Regular alerts stay muted during learning. Choose a previous session to compare results. Expand a device to see hourly reports, receivers and minimum, mean and maximum signal strength. Select multiple addresses to change their category while keeping names and notes. Export the results as JSON before deleting a completed session if you need a copy.
+
+**A device can send 6,226 reports in 16 minutes during a single visit.** Overlapping receiver intervals count once toward estimated reception time. The configured visit gap separates visits. Resuming starts a new segment. A rotating Bluetooth address can create a new row.
+
+Classification requires at least 24 hours of observation, including at least four hours each of daytime and night (22:00–06:00 HA local time). Pauses and periods without an available included scanner do not count toward coverage. “Night only” applies to the selected session. Classifications never assign profile categories automatically.
+
+**Upgrading from 0.9.2** Back up Home Assistant before updating and restart it afterwards. Earlier sessions retain their counters. Missing intervals cannot be reconstructed. Advanced options now allow separate retention periods for visits by own and known devices (0 means unlimited) and for scanner changes. Shortening retention deletes older data.

@@ -4,7 +4,7 @@
 async def async_get_config_entry_diagnostics(hass, entry):
     d = entry.runtime_data.data
     return {
-        "schema": 4,
+        "schema": 5,
         "database_bytes": d["size"],
         "scanners": len(d["scanners"]),
         "active": len(d["active"]),

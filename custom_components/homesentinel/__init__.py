@@ -27,6 +27,7 @@ from .store import (
     MODES,
     Monitor,
     dashboard,
+    learning_report,
     manage,
     read_extra,
     save_profile,
@@ -40,7 +41,7 @@ except ImportError:
 
 
 DOMAIN = "homesentinel"
-URL = "/homesentinel-assets/panel-092.js"
+URL = "/homesentinel-assets/panel-0100.js"
 
 
 @websocket_api.websocket_command({vol.Required("type"): "homesentinel/status"})
@@ -55,7 +56,7 @@ def status(hass, connection, msg):
         msg["id"],
         {
             **runtime.data,
-            "backend_version": "0.9.2",
+            "backend_version": "0.10.0",
             "entities": runtime.inventory(),
         },
     )
@@ -74,7 +75,9 @@ PROFILE_SCHEMA = vol.Schema(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "homesentinel/read",
-        vol.Required("kind"): vol.In(("signals", "history", "maps", "backup")),
+        vol.Required("kind"): vol.In(
+            ("signals", "history", "maps", "backup", "lesson", "events", "switches")
+        ),
         vol.Optional("start", default=0): vol.Coerce(float),
         vol.Optional("end", default=0): vol.Coerce(float),
         vol.Optional("address", default=""): str,
@@ -83,6 +86,15 @@ PROFILE_SCHEMA = vol.Schema(
 @websocket_api.require_admin
 @websocket_api.async_response
 async def read(hass, connection, msg):
+    if msg["kind"] == "lesson":
+        data = await hass.async_add_executor_job(
+            learning_report,
+            hass.config.path("homesentinel.sqlite3"),
+            msg["start"],
+            hass.data[DOMAIN].entry_options.get("excluded", []),
+        )
+        connection.send_result(msg["id"], data)
+        return
     data = await hass.async_add_executor_job(
         read_extra,
         hass.config.path("homesentinel.sqlite3"),
@@ -142,6 +154,11 @@ async def async_setup(hass, config):
                         "track",
                         "remove_sensor",
                         "enable_sensor",
+                        "pause",
+                        "resume",
+                        "extend",
+                        "drop_run",
+                        "classify",
                     )
                 ),
                 vol.Optional("value"): object,
@@ -240,12 +257,14 @@ async def async_setup_entry(hass, entry):
     lock = asyncio.Lock()
     stopped = False
     job = hass.async_add_executor_job
-    await job(update, path, {}, time(), options)
+    await job(update, path, {}, time(), {**options, "lesson_days": 36500})
     saved = await job(read_extra, path, "mode")
     if saved:
         tracker.mode = saved["mode"]
         tracker.learning = saved["learning"]
         tracker.until = saved["until"]
+        tracker.paused = saved.get("paused", 0)
+        tracker.segment = saved.get("segment", tracker.learning)
     last_info = {}
 
     @callback
@@ -293,10 +312,18 @@ async def async_setup_entry(hass, entry):
                     path,
                     batch,
                     time(),
-                    options,
+                    {
+                        **options,
+                        "_segment": tracker.segment,
+                        "_session": tracker.learning
+                        if tracker.mode == "learning"
+                        else 0,
+                    },
                     events,
                     meta,
-                    tracker.learning if tracker.mode == "learning" else 0,
+                    tracker.learning
+                    if tracker.mode == "learning" and not tracker.paused
+                    else 0,
                 )
             except Exception:
                 tracker.events[:0] = events
@@ -310,6 +337,7 @@ async def async_setup_entry(hass, entry):
                             max(value[4], new[4]),
                             value[5] + new[5],
                             value[6] + new[6],
+                            min(value[7], new[7]),
                         )
                         if new
                         else value
@@ -343,14 +371,21 @@ async def async_setup_entry(hass, entry):
             subscriptions[address] = bluetooth.async_register_advertisement_callback(
                 hass, receive, address
             )
-        if tracker.mode == "learning" and now >= tracker.until:
+        options["_receiving"] = bool(scanners)
+        if tracker.mode == "learning" and not tracker.paused and now >= tracker.until:
             await flush()
             tracker.set_mode("normal", now)
             tracker.record("learning_finished", now)
             await job(manage, path, "mode", tracker.state())
         tracker.tick(now, scanners)
         rows = await flush()
-        data = await job(dashboard, path, tracker.learning, options.get("excluded", []))
+        data = await job(
+            dashboard,
+            path,
+            tracker.learning,
+            options.get("excluded", []),
+            hass.config.time_zone,
+        )
         tracker.profiles = data["profiles"]
         tracker.history = data["stats"]
         tracker.unknown.intersection_update(tracker.history)
@@ -367,6 +402,7 @@ async def async_setup_entry(hass, entry):
         return {
             **data,
             "mode": tracker.mode,
+            "paused": tracker.paused,
             "learning_start": tracker.learning,
             "until": tracker.until,
             "scanners": tracker.scanners.copy(),
@@ -413,7 +449,36 @@ async def async_setup_entry(hass, entry):
     async def control(action, value):
         nonlocal tracker
         restored = None
-        if action == "mode":
+        if action in ("pause", "resume", "extend"):
+            await flush()
+            try:
+                tracker.adjust(action, time())
+            except ValueError as exc:
+                raise HomeAssistantError(str(exc)) from exc
+            await job(manage, path, "mode", tracker.state())
+        elif action == "drop_run":
+            if (
+                not isinstance(value, (int, float))
+                or not value
+                or (tracker.mode == "learning" and value == tracker.learning)
+            ):
+                raise HomeAssistantError("Stop learning before deleting this session")
+            if tracker.learning == value:
+                tracker.learning = tracker.until = tracker.segment = 0
+                await job(manage, path, "mode", tracker.state())
+            await job(manage, path, action, value)
+        elif action == "classify":
+            payload = vol.Schema(
+                {
+                    vol.Required("addresses"): vol.All(
+                        [vol.All(str, vol.Length(min=1, max=128))],
+                        vol.Length(min=1, max=500),
+                    ),
+                    vol.Required("category"): vol.In(CATEGORIES),
+                }
+            )(value)
+            await job(manage, path, action, payload)
+        elif action == "mode":
             if value not in MODES:
                 raise HomeAssistantError("Invalid mode")
             await flush()
@@ -506,7 +571,13 @@ async def async_setup_entry(hass, entry):
         subscriptions.clear()
 
     coordinator.inventory = inventory
-    coordinator.control = control
+    action_lock = asyncio.Lock()
+
+    async def serialized(action, value):
+        async with action_lock:
+            await control(action, value)
+
+    coordinator.control = serialized
     coordinator.entry_options = entry.options
     entry.async_on_unload(cleanup)
     await coordinator.async_config_entry_first_refresh()
@@ -522,6 +593,7 @@ async def async_setup_entry(hass, entry):
     )
     hass.data[DOMAIN] = coordinator
     entry.runtime_data = coordinator
+    coordinator.stop = cleanup
     coordinator.flush = flush
     entry.async_on_unload(
         bluetooth.async_register_callback(
@@ -543,6 +615,7 @@ async def async_unload_entry(hass, entry):
         entry, ["sensor", "select"]
     ):
         return False
+    entry.runtime_data.stop()
     await entry.runtime_data.flush()
     frontend.async_remove_panel(hass, DOMAIN)
     hass.data.pop(DOMAIN, None)

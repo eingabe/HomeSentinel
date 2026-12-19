@@ -18,6 +18,8 @@ ADVANCED = {
     "interval": (30, 5, 3600),
     "signal_days": (7, 1, 365),
     "event_days": (30, 1, 3650),
+    "known_days": (30, 0, 3650),
+    "switch_days": (30, 1, 3650),
     "stat_days": (365, 1, 3650),
     "lesson_days": (30, 1, 3650),
     "reference": (-59, -110, -1),
@@ -219,6 +221,10 @@ class Options(config_entries.OptionsFlow):
             return self.async_create_entry(title="", data={**old, **user_input})
         fields = {}
         for key, (default, low, high) in ADVANCED.items():
+            if key == "known_days":
+                default = old.get("days", default)
+            elif key == "switch_days":
+                default = old.get("event_days", default)
             fields[vol.Required(key, default=old.get(key, default))] = vol.All(
                 vol.Coerce(float if key == "attenuation" else int),
                 vol.Range(min=low, max=high),

@@ -23,7 +23,7 @@ control:
       required: true
       selector:
         select:
-          options: [mode, track, remove_sensor, enable_sensor, maps, restore, delete, clear, compact]
+          options: [mode, pause, resume, extend, drop_run, classify, track, remove_sensor, enable_sensor, maps, restore, delete, clear, compact]
     value:
       selector:
         text: {}

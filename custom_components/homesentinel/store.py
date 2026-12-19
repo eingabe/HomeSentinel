@@ -38,6 +38,9 @@ def update(path, samples, now, options, events=(), metadata=None, learning=0):
                 "CREATE TABLE IF NOT EXISTS lessons(session REAL,address TEXT,day INTEGER,source TEXT,first REAL,last REAL,n INTEGER,night INTEGER,PRIMARY KEY(session,address,day,source))"
             )
             db.execute("PRAGMA user_version=4")
+        migrate_learning(db)
+        if learning:
+            zone = observe(db, learning, now, options)
         db.executemany(
             "INSERT INTO events VALUES(:ts,:event,:address,:source,:rssi,:mode,:previous)",
             events,
@@ -67,11 +70,23 @@ def update(path, samples, now, options, events=(), metadata=None, learning=0):
             counts[day] = counts.get(day, 0) + count
             if learning and last >= learning:
                 from datetime import datetime
-                from zoneinfo import ZoneInfo
 
-                hour = datetime.fromtimestamp(
-                    last, ZoneInfo(options.get("_timezone", "UTC"))
-                ).hour
+                hour = datetime.fromtimestamp(last, zone).hour
+                record_span(
+                    db,
+                    learning,
+                    address,
+                    source,
+                    max(start, learning),
+                    last,
+                    hour,
+                    name,
+                    total[1] if len(total) > 1 else rssi,
+                    peak,
+                    total[0] if total else rssi * count,
+                    count,
+                    options,
+                )
                 db.execute(
                     """INSERT INTO lessons VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(session,address,day,source) DO UPDATE SET last=excluded.last,n=n+excluded.n,night=night+excluded.night""",
                     (
@@ -108,17 +123,32 @@ def update(path, samples, now, options, events=(), metadata=None, learning=0):
             "DELETE FROM daily WHERE day<?",
             (int(now // 86400) - options.get("stat_days", 365) + 1,),
         )
+        cutoff = now - options.get("lesson_days", 30) * 86400
+        for row in db.execute(
+            "SELECT session FROM runs WHERE finish<? AND session!=?",
+            (cutoff, options.get("_session", learning)),
+        ).fetchall():
+            for table in ("lessons", "spans", "runs"):
+                db.execute("DELETE FROM " + table + " WHERE session=?", (row[0],))
+        days = options.get("days", 30)
+        known = options.get("known_days", days)
         db.execute(
-            "DELETE FROM lessons WHERE last<?",
-            (now - options.get("lesson_days", 30) * 86400,),
+            """DELETE FROM visits WHERE last<? AND (last<? OR NOT EXISTS
+        (SELECT 1 FROM profiles p WHERE p.address=visits.address AND category IN ('own','known')))""",
+            (now - days * 86400, now - (known or 999999) * 86400),
         )
+        if known and known < days:
+            db.execute(
+                "DELETE FROM visits WHERE last<? AND address IN (SELECT address FROM profiles WHERE category IN ('own','known'))",
+                (now - known * 86400,),
+            )
         db.execute(
-            "DELETE FROM visits WHERE last < ?",
-            (now - options.get("days", 30) * 86400,),
-        )
-        db.execute(
-            "DELETE FROM events WHERE ts<?",
+            "DELETE FROM events WHERE ts<? AND event!='scanner_changed'",
             (now - options.get("event_days", 30) * 86400,),
+        )
+        db.execute(
+            "DELETE FROM events WHERE ts<? AND event='scanner_changed'",
+            (now - options.get("switch_days", options.get("event_days", 30)) * 86400,),
         )
         db.execute(
             "DELETE FROM signals WHERE ts<?",
@@ -159,6 +189,7 @@ class Tracker:
             max(old[4], rssi) if old else rssi,
             old[5] + 1 if old else 1,
             (old[6] if old else 0) + rssi,
+            min(old[7], rssi) if old else rssi,
         )
         limit = o.get("limits", {}).get(source, o.get("threshold", -70))
         limit += o.get(getattr(self, "mode", "normal") + "_delta", 0)
@@ -212,22 +243,38 @@ def save_profile(path, address, alias, description, category):
 MODES = ("normal", "away", "night", "learning", "maintenance", "disabled")
 
 
-def dashboard(path, since=0, excluded=()):
+def dashboard(path, since=0, excluded=(), timezone="UTC"):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo(timezone)
+    hours = [0] * 24
     with closing(sqlite3.connect(path)) as db:
         db.row_factory = sqlite3.Row
+        for ts, n in db.execute(
+            "SELECT min(start),count(*) FROM visits GROUP BY CAST(start/900 AS INTEGER)"
+        ):
+            hours[datetime.fromtimestamp(ts, zone).hour] += n
         return {
+            "hours": hours,
             "events": [
                 dict(r)
                 for r in db.execute(
-                    "SELECT * FROM events ORDER BY ts DESC,rowid DESC LIMIT 500"
+                    "SELECT rowid AS seq,* FROM events ORDER BY rowid DESC LIMIT 500"
                 )
             ],
             "profiles": {
                 r["address"]: dict(r) for r in db.execute("SELECT * FROM profiles")
             },
+            "runs": [
+                dict(r) for r in db.execute("SELECT * FROM runs ORDER BY session DESC")
+            ],
             "stats": {
                 r["address"]: dict(r)
                 for r in db.execute("""SELECT address,min(start) first,max(last) last,count(*) visits,
+            (SELECT name FROM visits b WHERE b.address=a.address AND name!='' ORDER BY last DESC LIMIT 1) name,
+            (SELECT company FROM metadata WHERE metadata.address=a.address) company,
+            (SELECT kind FROM metadata WHERE metadata.address=a.address) kind,
             sum(last-start) duration,sum(samples) samples,max(peak) peak,
             (SELECT last FROM visits b WHERE b.address=a.address ORDER BY last DESC LIMIT 1 OFFSET 1) previous
             FROM visits a GROUP BY address""")
@@ -255,6 +302,14 @@ def dashboard(path, since=0, excluded=()):
 def read_extra(path, kind, start=0, end=0, addr=""):
     with closing(sqlite3.connect(path)) as db:
         db.row_factory = sqlite3.Row
+        if kind == "events":
+            return [
+                dict(r)
+                for r in db.execute(
+                    "SELECT rowid AS seq,* FROM events WHERE rowid<? ORDER BY rowid DESC LIMIT 500",
+                    (int(start) or 9223372036854775807,),
+                )
+            ]
         if kind == "signals":
             return [
                 dict(r)
@@ -263,12 +318,20 @@ def read_extra(path, kind, start=0, end=0, addr=""):
                     (start, end, addr, addr),
                 )
             ]
+        if kind == "switches":
+            return [
+                dict(r)
+                for r in db.execute(
+                    "SELECT * FROM events WHERE address=? AND event='scanner_changed' ORDER BY ts DESC LIMIT 100",
+                    (addr,),
+                )
+            ]
         if kind == "history":
             return [
                 dict(r)
                 for r in db.execute(
-                    "SELECT * FROM visits WHERE address=? ORDER BY last DESC LIMIT 1000",
-                    (addr,),
+                    "SELECT * FROM visits WHERE address=? AND id<? ORDER BY id DESC LIMIT 1000",
+                    (addr, int(start) or 9223372036854775807),
                 )
             ]
         if kind == "backup":
@@ -282,7 +345,15 @@ def read_extra(path, kind, start=0, end=0, addr=""):
 
 def manage(path, action, data):
     with closing(sqlite3.connect(path)) as db, db:
-        if action in ("mode", "maps"):
+        if action == "drop_run":
+            for table in ("lessons", "spans", "runs"):
+                db.execute("DELETE FROM " + table + " WHERE session=?", (data,))
+        elif action == "classify":
+            db.executemany(
+                """INSERT INTO profiles VALUES(?,'','',?) ON CONFLICT(address) DO UPDATE SET category=excluded.category""",
+                [(a, data["category"]) for a in data["addresses"]],
+            )
+        elif action in ("mode", "maps"):
             db.execute(
                 "INSERT OR REPLACE INTO settings VALUES(?,?)",
                 (action, json.dumps(data)),
@@ -304,6 +375,7 @@ def manage(path, action, data):
                 "metadata",
                 "signals",
                 "lessons",
+                "spans",
             ):
                 db.execute(
                     "DELETE FROM "
@@ -314,6 +386,7 @@ def manage(path, action, data):
             if action == "clear":
                 db.execute("DELETE FROM settings")
                 db.execute("DELETE FROM daily")
+                db.execute("DELETE FROM runs")
         elif action == "compact":
             db.execute("VACUUM")
 
@@ -324,6 +397,8 @@ class Monitor(Tracker):
         self.emit = emit
         self.warmup = now + options.get("timeout", 120)
         self.mode = "normal"
+        self.paused = 0
+        self.segment = 0
         self.learning = 0
         self.until = 0
         self.present = {}
@@ -348,6 +423,13 @@ class Monitor(Tracker):
             "mode": self.mode,
             "previous": previous,
         }
+        if now < self.warmup and event in (
+            "arrived",
+            "adapter_enter",
+            "unknown_device",
+            "signal_high",
+        ):
+            return
         self.events.append(msg)
         control = event in ("mode_changed", "learning_finished")
         if control or (
@@ -369,9 +451,10 @@ class Monitor(Tracker):
             return
         self.mode = mode
         if old == "learning":
-            self.until = min(self.until, now)
+            self.until = min(self.until, self.paused or now)
+            self.paused = 0
         if mode == "learning":
-            self.learning = now
+            self.segment = self.learning = now
             self.until = now + self.options.get("learn_days", 7) * 86400
         if mode == "disabled":
             self.live.clear()
@@ -382,8 +465,28 @@ class Monitor(Tracker):
             self.warmup = now + self.options.get("timeout", 120)
         self.record("mode_changed", now, previous=old)
 
+    def adjust(self, action, now):
+        if self.mode != "learning":
+            raise ValueError("No active session")
+        if action == "pause" and not self.paused:
+            self.paused = now
+        elif action == "resume" and self.paused:
+            self.until += now - self.paused
+            self.segment = now
+            self.paused = 0
+        elif action == "extend":
+            self.until += 86400
+        else:
+            raise ValueError("Invalid phase change")
+
     def state(self):
-        return {"mode": self.mode, "learning": self.learning, "until": self.until}
+        return {
+            "paused": self.paused,
+            "segment": self.segment,
+            "mode": self.mode,
+            "learning": self.learning,
+            "until": self.until,
+        }
 
     def ingest(self, address, src, name, rssi, now, company="", kind=""):
         o = self.options
@@ -510,3 +613,206 @@ class Monitor(Tracker):
             ),
             1,
         )
+
+
+def migrate_learning(db):
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version > 5:
+        raise ValueError("Database created by newer HomeSentinel")
+    if version == 5:
+        return
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS runs(session REAL PRIMARY KEY,finish REAL,gap INTEGER,legacy INTEGER,observed REAL DEFAULT 0,night REAL DEFAULT 0,tick REAL DEFAULT 0)"""
+    )
+    db.execute("""INSERT OR IGNORE INTO runs(session,finish,gap,legacy)
+        SELECT session,max(last),1800,1 FROM lessons GROUP BY session""")
+    db.execute("""CREATE TABLE IF NOT EXISTS spans(session REAL,address TEXT,source TEXT,segment REAL,first REAL,last REAL,hour INTEGER,
+        low INTEGER,high INTEGER,total REAL,n INTEGER,name TEXT,company TEXT,
+        PRIMARY KEY(session,address,source,segment,first)) WITHOUT ROWID""")
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS span_end ON spans(session,address,source,last DESC)"
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS address_events ON events(address,event,ts)")
+    db.execute("CREATE INDEX IF NOT EXISTS lesson_end ON lessons(last)")
+    db.execute("PRAGMA user_version=5")
+
+
+def observe(db, session, now, options):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo(options.get("_timezone", "UTC"))
+    hour = datetime.fromtimestamp(now, zone).hour
+    db.execute(
+        "INSERT OR IGNORE INTO runs(session,finish,gap,legacy) VALUES(?,?,?,0)",
+        (session, now, options.get("gap", 1800)),
+    )
+    tick = db.execute("SELECT tick FROM runs WHERE session=?", (session,)).fetchone()[0]
+    seconds = (
+        min(6, max(0, now - (tick or session)))
+        if options.get("_receiving", True)
+        else 0
+    )
+    db.execute(
+        "UPDATE runs SET tick=?,finish=max(finish,?),observed=observed+?,night=night+? WHERE session=?",
+        (now, now, seconds, seconds if hour < 6 or hour >= 22 else 0, session),
+    )
+    return zone
+
+
+def record_span(
+    db, session, addr, src, start, last, hour, name, low, peak, total, count, options
+):
+    prior = db.execute(
+        "SELECT first,last,segment FROM spans WHERE session=? AND address=? AND source=? ORDER BY last DESC LIMIT 1",
+        (session, addr, src),
+    ).fetchone()
+    segment = options.get("_segment", session)
+    if (
+        prior
+        and prior[2] == segment
+        and start - prior[1]
+        < min(options.get("timeout", 120), options.get("gap", 1800))
+        and int(last // 3600) == int(prior[1] // 3600)
+    ):
+        db.execute(
+            """UPDATE spans SET last=?,low=min(low,?),high=max(high,?),total=total+?,n=n+?,name=coalesce(nullif(?,''),name),
+        company=coalesce((select nullif(company,'') from metadata where address=?),company)
+        WHERE session=? AND address=? AND source=? AND segment=? AND first=?""",
+            (
+                last,
+                low,
+                peak,
+                total,
+                count,
+                name,
+                addr,
+                session,
+                addr,
+                src,
+                segment,
+                prior[0],
+            ),
+        )
+    else:
+        db.execute(
+            """INSERT INTO spans VALUES(?,?,?,?,?,?,?,?,?,?,?,?,(SELECT company FROM metadata WHERE address=?))""",
+            (
+                session,
+                addr,
+                src,
+                segment,
+                start,
+                last,
+                hour,
+                low,
+                peak,
+                total,
+                count,
+                name,
+                addr,
+            ),
+        )
+
+
+def learning_report(path, session, excluded=()):
+    with closing(sqlite3.connect(path)) as db:
+        db.row_factory = sqlite3.Row
+        run = db.execute("SELECT * FROM runs WHERE session=?", (session,)).fetchone()
+        if not run:
+            return {"rows": [], "run": None}
+        rows = {}
+        for r in db.execute("SELECT * FROM lessons WHERE session=?", (session,)):
+            if r["source"] in excluded:
+                continue
+            a = r["address"]
+            item = rows.setdefault(
+                a,
+                {
+                    "address": a,
+                    "sources": {},
+                    "days": set(),
+                    "samples": 0,
+                    "night": 0,
+                    "first": r["first"],
+                    "last": r["last"],
+                    "hours": [0] * 24,
+                    "segments": [],
+                    "name": "",
+                    "company": "",
+                },
+            )
+            item["first"] = min(item["first"], r["first"])
+            item["last"] = max(item["last"], r["last"])
+            item["days"].add(r["day"])
+            item["samples"] += r["n"]
+            item["night"] += r["night"]
+            src = item["sources"].setdefault(
+                r["source"], {"samples": 0, "total": 0, "n": 0, "low": 0, "high": -128}
+            )
+            src["samples"] += r["n"]
+        for r in db.execute(
+            "SELECT * FROM spans WHERE session=? ORDER BY address,first", (session,)
+        ):
+            item = rows.get(r["address"])
+            if not item or r["source"] not in item["sources"]:
+                continue
+            src = item["sources"][r["source"]]
+            src["n"] += r["n"]
+            src["low"] = min(src["low"], r["low"])
+            src["high"] = max(src["high"], r["high"])
+            src["total"] += r["total"]
+            item["name"] = r["name"] or item["name"]
+            item["company"] = r["company"] or item["company"]
+            item["hours"][r["hour"]] += r["n"]
+            item["segments"].append((r["first"], r["last"], r["segment"]))
+        for item in rows.values():
+            item["days"] = len(item["days"])
+            spans = item.pop("segments")
+            valid = {k: v for k, v in item["sources"].items() if v["n"]}
+            n = sum(s["n"] for s in valid.values())
+            item["complete"] = n == item["samples"] and not run["legacy"]
+            for src in item["sources"].values():
+                src["avg"] = round(src.pop("total") / src["n"], 2) if src["n"] else None
+                if not src["n"]:
+                    src.update(low=None, high=None)
+            if n:
+                best = max(valid, key=lambda k: valid[k]["avg"])
+                item.update(
+                    best=best,
+                    avg=round(sum(s["avg"] * s["n"] for s in valid.values()) / n, 1),
+                    high=max(s["high"] for s in valid.values()),
+                    low=min(s["low"] for s in valid.values()),
+                )
+            item.update(status="insufficient", duration=None, visits=None)
+            if not item["complete"]:
+                continue
+            end = None
+            elapsed = visits = 0
+            prev = None
+            for first, last, segment in spans:
+                if end is None or prev != segment or first - end >= run["gap"]:
+                    visits += 1
+                elapsed += max(0, last - max(first, end or first))
+                end = max(last, end or last)
+                prev = segment
+            item.update(duration=elapsed, visits=visits)
+            if (
+                run["observed"] < 86400
+                or min(run["night"], run["observed"] - run["night"]) < 4 * 3600
+            ):
+                continue
+            item["status"] = (
+                "constant"
+                if elapsed >= 0.85 * run["observed"]
+                else "once"
+                if visits == 1
+                else "night"
+                if item["night"] == n
+                else "day"
+                if not item["night"]
+                else "regular"
+                if item["days"] >= 3
+                else "occasional"
+            )
+        return {"run": dict(run), "rows": list(rows.values())}

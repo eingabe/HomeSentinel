@@ -74,7 +74,9 @@
           "night_delta": "Night alert offset (dB)",
           "away_delta": "Away alert offset (dB)",
           "stat_days": "Daily statistics (days)",
-          "lesson_days": "Learning retention (days)"
+          "lesson_days": "Learning retention (days)",
+          "known_days": "Own and known visits (days, 0 unlimited)",
+          "switch_days": "Scanner switch retention (days)"
         }
       }
     },

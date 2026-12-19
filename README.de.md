@@ -1,4 +1,4 @@
-# HomeSentinel 0.9.2 · Bluetooth
+# HomeSentinel 0.10.0 · Bluetooth
 
 [English guide](README.en.md) · [Teststand](ROADMAP.md)
 
@@ -12,14 +12,14 @@ HomeSentinel bündelt BLE-Sichtungen aus Home Assistant. Die Daten bleiben lokal
 
 [![HomeSentinel im Marketplace öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![HomeSentinel in Home Assistant einrichten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.2/HomeSentinel-0.9.2.zip) und manuell installieren.
+**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.10.0/HomeSentinel-0.10.0.zip) und manuell installieren.
 
 ## Installation und Update ab 0.2.2
 
 1. **Vor dem Update Home Assistant sichern.** Die Datei `/config/homesentinel.sqlite3` muss in der Sicherung enthalten sein. Für eine separate Dateikopie Home Assistant vorher stoppen. Bei Verwendung der HA-Backup-Funktion die Sicherung außerhalb der VM aufbewahren.
 2. ZIP entpacken. Nur den enthaltenen Ordner `custom_components/homesentinel` mit allen Dateien und Unterordnern nach `/config/custom_components/homesentinel` kopieren. Der Pfad zur Datei muss `/config/custom_components/homesentinel/manifest.json` lauten. Keine weiteren Integrationen ersetzen. Die Datenbank im übergeordneten Konfigurationsverzeichnis bleibt liegen.
 3. Home Assistant vollständig neu starten. Browser mit Strg + F5 neu laden. In der App gegebenenfalls den Frontend-Cache leeren. Die vorhandene Integration eingerichtet lassen. Es ist kein Zwischenupdate nötig.
-4. Bestehende Profile und Besuche werden weiterverwendet. Das Datenbankschema wird auf Version 4 erweitert. Signale und Ereignisse aus der Zeit vor dem Update lassen sich nicht nachträglich rekonstruieren.
+4. Bestehende Profile und Besuche werden weiterverwendet. Das Datenbankschema wird auf Version 5 erweitert. Signale und Ereignisse aus der Zeit vor dem Update lassen sich nicht nachträglich rekonstruieren.
 5. Als Administrator `/homesentinel` öffnen. Bei einem Fehler in den HA-Protokollen nach homesentinel suchen. Für eine Rückkehr zu 0.2.2 das Backup einschließlich Datenbank und Integrationsdateien gemeinsam wiederherstellen.
 
 Bei Neuinstallation nach dem Neustart unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** HomeSentinel wählen. Zielstand ist Home Assistant Core 2026.12.2 mit eingerichteter Bluetooth-Integration. Die ZIP ist zur manuellen Installation bestimmt.
@@ -27,10 +27,10 @@ Bei Neuinstallation nach dem Neustart unter **Einstellungen → Geräte & Dienst
 ## Erster Rundgang
 
 - **Übersicht** zeigt die letzten 500 Besuche. Standardmäßig ist nur der jüngste Besuch pro Adresse sichtbar. Zum Vergleichen den Haken entfernen. Nach Text, Zustand, Kategorie, Scanner und gemeldetem Adresstyp filtern. Historische Besuche zeigen die letzte Quelle. Das Live-Signal kann gleichzeitig von mehreren Scannern kommen.
-- **Geräte** enthält auch ältere Adressen mit Besuch oder Profil. Details zeigt ersten und letzten Empfang, Ende des vorherigen Besuchs, Dauer, bestätigten Scanner, letzte Wechsel und bis zu 1.000 Besuche. Ein Profil gilt für genau eine Empfangsadresse. Eigener Name und Beschreibung lassen sich leeren. Mit Kategorie Unbekannt löscht das die Zuordnung.
-- **Ereignisse** durchsucht die jüngsten 500 Einträge. Das Protokoll kann auch stumm erfasste Ereignisse enthalten. JSON exportiert die gefilterte Auswahl. Beim Teilen eines Exports auf private Daten achten.
+- **Geräte** enthält auch ältere Adressen mit Besuch oder Profil. Details zeigt ersten und letzten Empfang, Ende des vorherigen Besuchs, Dauer, bestätigten Scanner, letzte Wechsel und zunächst 1.000 Besuche mit der Möglichkeit, ältere nachzuladen. Ein Profil gilt für genau eine Empfangsadresse. Eigener Name und Beschreibung lassen sich leeren. Mit Kategorie Unbekannt löscht das die Zuordnung.
+- **Ereignisse** zeigt zunächst 500 Einträge. Ältere Einträge lassen sich nachladen. Das Protokoll kann auch stumm erfasste Ereignisse enthalten. JSON exportiert die gefilterte Auswahl. Beim Teilen eines Exports auf private Daten achten.
 - **Statistik** enthält Besuchszeiten, Scannerstatus, Adresszahlen, Tageswerte und Export. Die Tageswerte zählen Meldungen je Scanner, auch wenn mehrere dasselbe Gerät hören.
-- **Lernphase** startet eine neue Beobachtungsperiode. Die Anzeige trennt wiederkehrende, einmalige und ausschließlich nachts empfangene Adressen. Nacht ist 22 bis 6 Uhr in der Zeitzone von HA. Tagesgrenzen der Statistik sind UTC. Bekannte Geräte manuell zuordnen. Ausgeschlossene Scanner gehen nicht in die Lernansicht ein.
+- **Lernphase** zeigt Meldungen, Besuche, Empfangsdauer und Vergleichswerte. Siehe die Anleitung unten.
 - **Daten** zeigt Dateigröße, Export, Import und Komprimierung. Exportiert werden Profile, Optionen und Karten. Der Import führt Profile nach Adresse zusammen und ersetzt die Karten. Die Optionen sind separat wählbar. Kürzere Aufbewahrung kann sofort Daten löschen. Für die vollständige Historie ist ein HA-Backup erforderlich.
 
 ## Einstellungen und Kalibrierung
@@ -133,8 +133,18 @@ Diese Bluetooth-Version wurde lokal mit Beispieldaten geprüft. Die Abnahme auf 
 
 ## Kartenupdate 0.9.2
 
-Direktes Update von 0.8.2 oder 0.9.0 wie oben beschrieben. Navigation und Filter bleiben beim Scrollen sichtbar. Schmale Filterleisten lassen sich seitlich verschieben. Vorhandene Karten und Scannerpositionen bleiben erhalten. Es gibt keine Änderung am Datenbankschema.
+Direktes Update von 0.8.2 oder 0.9.0 wie oben beschrieben. Navigation und Filter bleiben beim Scrollen sichtbar. Schmale Filterleisten lassen sich seitlich verschieben. Vorhandene Karten und Scannerpositionen bleiben erhalten.
 
 Im Live-Modus und in der Wiedergabe erscheinen farbige Geräteetiketten am jeweils stärksten empfangenden, platzierten Scanner. Die Farbe folgt der Gerätekategorie. Pro Scanner sind bis zu fünf Etiketten sichtbar. Alle gefilterten Einträge stehen in der scrollbaren Liste unter der Karte. Etikett außerhalb des Bearbeitungsmodus oder Listeneintrag antippen, um ein Gerät auszuwählen. Mit „Auswahl aufheben“ zur Übersicht zurückkehren. „Letzte Sichtungen“ ergänzt die letzte bekannte Quelle inaktiver Adressen aus den jüngsten 500 Besuchen. Ignorierte Profile sind standardmäßig ausgeblendet.
 
 Die Option „Eigene Geräte schätzen“ ist standardmäßig aus. Vor der Nutzung Maßstab und Scanner mit dem eigenen Gerät kalibrieren. Für Profile der Kategorie Eigen werden pro Karte Messungen innerhalb von zehn Sekunden zur jüngsten Messung bzw. aus demselben Wiedergabeintervall verwendet. Bei einem Empfänger zeigt die Auswahl Distanzringe. Zwei Empfänger können zwei mögliche Schnittpunkte liefern. Bei mindestens drei Empfängern wird eine näherungsweise Position mit einem Unsicherheitskreis dargestellt. Ungünstige Geometrie, widersprüchliche Entfernungen oder Positionen außerhalb der Karte führen zum Rückfall auf die Empfangsanzeige. Der Kreis ist eine Orientierung, kein statistischer Genauigkeitsnachweis. Dieselbe Höhe und ein maßstäblicher Grundriss werden vorausgesetzt. Es werden keine Karten oder Geräteinformationen an externe Kartendienste gesendet.
+
+## Lernphasen in 0.10.0
+
+Starte nach dem Update eine neue Lernphase. Du kannst sie pausieren, fortsetzen, um jeweils 24 Stunden verlängern oder beenden. Reguläre Meldungen bleiben während der Lernphase stumm. Wähle eine frühere Phase zum Vergleich aus. In den Gerätedetails siehst du die Meldungen nach Stunde, die beteiligten Scanner und die minimale, mittlere und maximale Signalstärke. Per Mehrfachauswahl änderst du die Kategorie mehrerer Adressen unter Beibehaltung der Namen und Beschreibungen. Exportiere die Ergebnisse bei Bedarf als JSON, bevor du eine abgeschlossene Phase löschst.
+
+**6.226 Meldungen in 16 Minuten können zu einem einzigen Besuch gehören.** Gleichzeitige Empfangsintervalle mehrerer Scanner zählen bei der geschätzten Dauer nur einmal. Die eingestellte Besuchspause trennt Besuche. Nach dem Fortsetzen beginnt ein neuer Abschnitt. Eine wechselnde Bluetooth-Adresse kann eine neue Zeile erzeugen.
+
+Für eine Einstufung braucht HomeSentinel mindestens 24 Stunden Beobachtung mit mindestens vier Stunden tagsüber und vier Stunden nachts (22–6 Uhr in der HA-Zeitzone). Pausen und Zeiten ohne verfügbaren ausgewählten Scanner zählen nicht zur Beobachtung. „Nur nachts“ gilt allein für die ausgewählte Phase. Die Einstufung setzt keine Kategorie automatisch.
+
+**Update von 0.9.2** Sichere Home Assistant vor dem Update und starte ihn danach neu. Alte Lernphasen behalten ihre Zähler. Fehlende Zeitintervalle lassen sich nicht rekonstruieren. Für eigene und bekannte Geräte kannst du die Besuchsdaten separat aufbewahren (0 bedeutet unbegrenzt). Auch Scannerwechsel haben eine eigene Frist. Kürzere Fristen löschen ältere Daten.

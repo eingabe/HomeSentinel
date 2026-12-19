@@ -74,7 +74,9 @@
           "night_delta": "Nacht \u00b7 \u00c4nderung der Meldeschwelle (dB)",
           "away_delta": "Abwesend \u00b7 \u00c4nderung der Meldeschwelle (dB)",
           "stat_days": "Tagesstatistiken (Tage)",
-          "lesson_days": "Lerndaten (Tage)"
+          "lesson_days": "Lerndaten (Tage)",
+          "known_days": "Eigene und bekannte Ger\u00e4te \u00b7 Besuche (Tage, 0 unbegrenzt)",
+          "switch_days": "Scannerwechsel (Tage)"
         }
       }
     },

@@ -148,9 +148,9 @@ class HomeSentinel extends HTMLElement{
     try{
       this.data=await this.ha.callWS({type:"homesentinel/status"});
       const {scanners,live,rows}=this.data;
-      const compatible=this.data.backend_version==="0.9.2";
+      const compatible=this.data.backend_version==="0.10.0";
       q("#build").className=compatible?"":"danger";
-      q("#build").textContent=compatible?"HomeSentinel 0.9.2":t("Oberfläche 0.9.2 · Backend ","UI 0.9.2 · Backend ")+(this.data.backend_version||t("älter als 0.9.2","older than 0.9.2"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
+      q("#build").textContent=compatible?"HomeSentinel 0.10.0":t("Oberfläche 0.10.0 · Backend ","UI 0.10.0 · Backend ")+(this.data.backend_version||t("älter als 0.10.0","older than 0.10.0"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
       q("#home output").textContent="";
       q("section").replaceChildren();
       for(const [label,n] of [["Scanner",Object.keys(scanners).length],[t("Aktive Adressen","Active addresses"),Object.keys(live).length],[t("Letzte Besuche","Recent visits"),rows.length]])add(add(q("section"),"div",label),"strong",n);
@@ -247,8 +247,9 @@ Object.assign(HomeSentinel.prototype,{
     q("#home").hidden=key!=="home";
     for(const b of q("#tabs").children)b.setAttribute("aria-pressed",b.dataset.key===(key==="device"?"devices":key));
     q("#mode").value=d.mode;
-    q("#phase").textContent=d.mode==="learning"?t("Läuft bis ","Until ")+this.date(d.until):d.mode==="disabled"?t("Erfassung pausiert","Collection paused"):d.mode==="maintenance"?t("Meldungen pausiert","Alerts paused"):"";
+    q("#phase").textContent=d.paused?t("Lernphase pausiert","Learning paused"):d.mode==="learning"?t("Läuft bis ","Until ")+this.date(d.until):d.mode==="disabled"?t("Erfassung pausiert","Collection paused"):d.mode==="maintenance"?t("Meldungen pausiert","Alerts paused"):"";
     if(key==="home"){this.render();return}
+    if(key==="learning"&&x.children.length&&this.refreshLessons)return this.refreshLessons();
     if(key==="map"&&!force&&x.children.length){this.drawMap?.();return}
     if(!force&&x.children.length&&["device","storage"].includes(key))return;
     if(!force&&x.children.length&&["devices","events"].includes(key)){this.filterView?.();return}
@@ -277,13 +278,18 @@ Object.assign(HomeSentinel.prototype,{
       const kind=add(bar,"select");
       if(key==="events")choices(kind,[["",t("Alle Ereignisse","All events")],...[...new Set(d.events.map(e=>e.event))].map(k=>[k,this.eventName(k)])]);
       else choices(kind,[["",t("Alle Kategorien","All categories")],...this.labels]);
-      let selection=[];
+      let selection=[],older=[],cursor=d.events.at(-1)?.seq;
+      if(key==="events"&&cursor&&d.events.length===500){
+        const more=this.btn(bar,t("Ältere laden","Load older"),async()=>{
+          const chunk=await this.read("events",{start:cursor});older.push(...chunk);cursor=chunk.at(-1)?.seq;more.disabled=chunk.length<500;this.filterView()
+        })
+      }
       this.btn(bar,"JSON ↓",()=>download(key,selection));
       const prev=this.btn(bar,"←",()=>{page=Math.max(0,page-1);this.filterView()});
       const next=this.btn(bar,"→",()=>{page++;this.filterView()});let page=0;
       this.filterView=()=>{
         list.replaceChildren();const data=this.data;
-        const rows=key==="events"?data.events:[...new Set([...Object.keys(data.stats),...Object.keys(data.profiles)])].map(address=>this.device(address)).sort((a,b)=>(b.last||0)-(a.last||0));
+        const rows=key==="events"?[...data.events,...older]:[...new Set([...Object.keys(data.stats),...Object.keys(data.profiles)])].map(address=>this.device(address)).sort((a,b)=>(b.last||0)-(a.last||0));
         selection=rows.filter(r=>(!kind.value||kind.value===(r.event||r.category))&&[r.address,r.alias,r.description,r.name,r.company,r.event,r.source,data.scanners[r.source],data.profiles[r.address]?.alias,r.event&&this.eventName(r.event)].join(" ").toLowerCase().includes(filter.value.toLowerCase()));
         add(list,"small",selection.length+" / "+rows.length);
         page=Math.min(page,Math.max(0,Math.ceil(selection.length/100)-1));
@@ -297,21 +303,11 @@ Object.assign(HomeSentinel.prototype,{
       };
       filter.oninput=kind.onchange=()=>{page=0;this.filterView()};this.filterView();return;
     }
-    if(key==="learning"){
-      if(d.mode!=="learning")this.btn(x,t("Lernphase starten","Start learning"),()=>this.control("mode","learning"));
-      else this.btn(x,t("Lernphase beenden","Stop learning"),()=>this.control("mode","normal"));
-      notice(x,t("Nur eingeschlossene Scanner. Tage nach UTC, Nacht von 22 bis 6 Uhr in HA-Ortszeit. Während der Lernphase bleiben reguläre Meldungen stumm.","Included scanners only. UTC days, nights from 22:00 to 06:00 HA local time. Regular alerts are muted."));
-      if(d.learning_start)add(x,"p",this.date(d.learning_start)+" → "+this.date(Math.min(Date.now()/1000,d.until)));
-      for(const row of d.learning){
-        const a=entry(x,[d.profiles[row.address]?.alias||row.address,this.date(row.first),this.date(row.last)],row.days+t(" Tage"," days"),[row.samples+t(" Meldungen"," samples"),row.night+t(" nachts"," at night"),row.samples===1?t("Einmalig","Once"):row.night===row.samples?t("Nur nachts","Night only"):row.days>1?t("Wiederkehrend","Recurring"):t("Ein Tag","One day")]);
-        this.btn(a,t("Zuordnen","Classify"),()=>this.edit(this.device(row.address)))
-      }
-      return
-    }
+    if(key==="learning")return this.learningView(x);
     const stats=Object.values(d.stats),hours=Array(24).fill(0);
     entry(x,[stats.length,t("Adressen","Addresses")],[stats.reduce((n,r)=>n+r.visits,0),t("Besuche","Visits")],[stats.reduce((n,r)=>n+r.samples,0),t("Sichtungen","Samples")]);
-    for(const r of d.rows)hours[new Date(r.start*1000).getHours()]++;
-    add(x,"h3",t("Besuchsbeginn nach Uhrzeit · letzte 500","Visit starts by hour · latest 500"));
+    if(d.hours)hours.splice(0,24,...d.hours);
+    add(x,"h3",t("Besuchsbeginn · alle gespeicherten Besuche in HA-Ortszeit","Visit starts · all saved visits in HA local time"));
     const chart=add(x,"div");chart.className="chart";
     hours.forEach((v,i)=>{const n=add(chart,"div");n.style.height=Math.max(2,v*100/Math.max(1,...hours))+"%";n.title=i+":00 · "+v});
     add(x,"small","00:00　 ·　 06:00　 ·　 12:00　 ·　 18:00　 ·　 23:00");
@@ -344,7 +340,7 @@ Object.assign(HomeSentinel.prototype,{
       }finally{b.disabled=false}
     });
     if(exists)b.className="danger";
-    b.disabled=this.data.backend_version!=="0.9.2";
+    b.disabled=this.data.backend_version!=="0.10.0";
   },
   eventName(e){
     return this.t(({arrived:"Ankunft",departed:"Abwesenheit",unknown_device:"Unbekanntes Gerät",new_device:"Erstsichtung",returned:"Wiederkehr",dwell:"Mindestdauer erreicht",adapter_enter:"Scanner betreten",adapter_leave:"Scanner verlassen",scanner_changed:"Scannerwechsel",signal_high:"Signal hoch",signal_low:"Signal niedrig",scanner_online:"Scanner verfügbar",scanner_offline:"Scanner ausgefallen",mode_changed:"Moduswechsel",learning_finished:"Lernphase beendet"})[e]||e,e.replaceAll("_"," "))
@@ -361,13 +357,23 @@ Object.assign(HomeSentinel.prototype,{
     if(p)entry(x,[t("Stärkster Scanner","Strongest scanner"),d.scanners[p.best]],[t("Zuvor","Previous"),d.scanners[p.previous]]);
     for(const s of d.live[id]||[]) entry(x,d.scanners[s.source],s.rssi+" dBm","≈ "+s.distance+" m");
     notice(x,t("Entfernungen sind Schätzungen. Herstellerangaben bezeichnen den Anbieter der BLE-Nutzdaten. Eine Adresse ist keine verlässliche Personenkennung.","Distances are estimates. Company IDs identify BLE payload providers. An address does not identify a person."));
-    const changes=d.events.filter(e=>e.address===id&&e.event==="scanner_changed");
-    if(changes.length){add(x,"h3",t("Letzte Scannerwechsel","Recent scanner switches"));for(const e of changes.slice(0,20))entry(x,this.date(e.ts),(d.scanners[e.previous]||e.previous)+" → "+(d.scanners[e.source]||e.source))}
+    const changes=await this.read("switches",{address:id});
+    if(this.view!=="device"||id!==this.addr)return;
+    if(changes.length){add(x,"h3",t("Letzte Scannerwechsel","Recent scanner switches"));for(const e of changes.slice(0,100))entry(x,this.date(e.ts),(d.scanners[e.previous]||e.previous)+" → "+(d.scanners[e.source]||e.source))}
     const rows=await this.read("history",{address:id});
     if(this.view!=="device"||id!==this.addr)return;
-    add(x,"h3",t("Besuche · bis zu 1.000","Visits · up to 1,000"));
-    this.btn(x,"JSON ↓",()=>download("visits",rows));
-    for(const v of rows)entry(x,[this.date(v.start),this.date(v.last)],duration(v.last-v.start),[d.scanners[v.source]||v.source,v.peak+" dBm · "+v.samples])
+    add(x,"h3",t("Besuche","Visits"));
+    const actions=tools(x);
+    this.btn(actions,"JSON ↓",()=>download("visits",rows));
+    const display=chunk=>{for(const v of chunk)entry(x,[this.date(v.start),this.date(v.last)],duration(v.last-v.start),[d.scanners[v.source]||v.source,v.peak+" dBm · "+v.samples])};
+    if(rows.length===1000){
+      const more=this.btn(actions,t("Ältere laden","Load older"),async()=>{
+        const chunk=await this.read("history",{address:id,start:rows.at(-1).id});
+        if(this.view!=="device"||id!==this.addr)return;
+        rows.push(...chunk);display(chunk);more.disabled=chunk.length<1000
+      })
+    }
+    display(rows)
   },
   storageView(x){
     const t=this.t,d=this.data;
@@ -679,4 +685,113 @@ HomeSentinel.prototype.mapView=async function(x){
   view.onchange=()=>{stop();draw()};
   await selectMap(0)
 };
+HomeSentinel.prototype.learningView=function(x){
+  const t=this.t,labels=Object.fromEntries(this.labels),date=this.date;
+  const states={insufficient:t("Zu wenig Vergleichsdaten","Insufficient coverage"),constant:t("Weitgehend durchgehend","Mostly continuous"),once:t("Ein Besuch","One visit"),night:t("Nur nachts","Night only"),day:t("Nur tagsüber","Day only"),regular:t("Regelmäßig","Regular"),occasional:t("Gelegentlich","Occasional")};
+  const field=(parent,title,items)=>{
+    const el=add(parent,"select");el.setAttribute("aria-label",title);choices(el,items);return el
+  };
+  const top=tools(x),choose=field(top,t("Zeitraum","Period"),[]),compare=field(top,t("Vergleich","Compare"),[]);
+  const actions=tools(x),summary=add(x,"div"),filters=tools(x),search=add(filters,"input");
+  filters.classList.add("pinned");
+  search.type="search";search.placeholder=t("Name, Adresse, Hersteller","Name, address, company");
+  const category=field(filters,t("Kategorie","Category"),[["",t("Alle Kategorien","All categories")],...this.labels]);
+  const state=field(filters,t("Einstufung","Classification"),[["",t("Alle Muster","All patterns")],...Object.entries(states)]);
+  const scanner=field(filters,"Scanner",[]);
+  const order=field(filters,t("Sortieren","Sort"),[["samples",t("Meldungen","Signals")],["visits",t("Besuche","Visits")],["duration",t("Empfangsdauer","Reception time")],["high","RSSI"],["days",t("Tage","Days")],["last",t("Zuletzt","Last")],["name","Name A–Z"]]);
+  const bulk=tools(x),selected=new Set(),expanded=new Set(),batch=field(bulk,t("Zuordnen","Classify"),this.labels);
+  let rows=[],filtered=[],prior=null,page=0,request=0,run=null;
+  const all=this.btn(bulk,t("Seite auswählen","Select page"),()=>{for(const r of filtered.slice(page*50,page*50+50))selected.add(r.address);render()});
+  this.btn(bulk,t("Auswahl aufheben","Clear selection"),()=>{selected.clear();render()});
+  const apply=this.btn(bulk,t("Zuordnen","Classify"),async()=>{
+    if(!selected.size||!confirm(selected.size+" → "+labels[batch.value]+"? "+t("Bestehende Kategorien werden ersetzt.","Existing categories will be replaced.")))return;
+    await this.control("classify",{addresses:[...selected],category:batch.value});selected.clear();render()
+  });
+  this.btn(bulk,"JSON ↓",()=>download("HomeSentinel-learning",{run,devices:filtered,comparison:prior?[...prior.values()]:undefined}));
+  const prev=this.btn(bulk,"←",()=>{page--;render()}),next=this.btn(bulk,"→",()=>{page++;render()}),count=add(bulk,"small"),list=add(x,"div");
+  function render(){
+    const d=self.data;
+    const items=rows.map(r=>{
+      const profile=d.profiles[r.address]||{},meta=d.stats[r.address]||{};
+      return {...r,category:profile.category||"unknown",alias:profile.alias||"",description:profile.description||"",name:profile.alias||r.name||meta.name||r.address,company:r.company||meta.company||""}
+    });
+    filtered=items.filter(r=>(!category.value||category.value===r.category)&&(!state.value||state.value===r.status)&&(!scanner.value||r.sources[scanner.value])&&[r.address,r.name,r.company,r.description,r.alias].join(" ").toLowerCase().includes(search.value.trim().toLowerCase()));
+    filtered.sort((a,b)=>order.value==="name"?a.name.localeCompare(b.name):(b[order.value]??-999)-(a[order.value]??-999));
+    page=Math.max(0,Math.min(page,Math.ceil(filtered.length/50)-1));prev.disabled=page===0;next.disabled=(page+1)*50>=filtered.length;
+    count.textContent=filtered.length+" / "+items.length+" · "+(page+1)+" / "+Math.max(1,Math.ceil(filtered.length/50));
+    apply.disabled=!selected.size||selected.size>500;apply.textContent=t("Zuordnen","Classify")+" ("+selected.size+"/500)";
+    all.disabled=!filtered.length;list.replaceChildren();
+    if(!filtered.length)add(list,"p",t("Keine passenden Sichtungen","No matching observations"));
+    const db=v=>v==null?"—":v+" dBm";
+    for(const r of filtered.slice(page*50,page*50+50)){
+      const id=r.address,a=entry(list,[r.name,id,r.company||"—",labels[r.category]],[states[r.status],r.days+" "+(r.days===1?t("Tag","day"):t("Tage","days")),t("Besuche ","Visits ")+(r.visits??"—"),r.duration==null?"—":duration(r.duration)],[r.samples+t(" Meldungen"," signals"),t("Tag / Nacht ","Day / night ")+(r.samples-r.night)+" / "+r.night,Object.keys(r.sources).length+" Scanner",db(r.avg)]);
+      const check=document.createElement("input");check.type="checkbox";check.checked=selected.has(id);check.setAttribute("aria-label",r.name);a.prepend(check);
+      check.onchange=()=>{if(check.checked)selected.add(id);else selected.delete(id);render()};
+      self.btn(a,t("Bearbeiten","Edit"),()=>self.edit({...self.device(id),name:r.name}));
+      const detail=add(a,"details");detail.style="flex-basis:100%;margin:0";add(detail,"summary",t("Zeiten und Scanner","Times and scanners"));
+      detail.open=expanded.has(id);detail.ontoggle=()=>{if(detail.isConnected){if(detail.open)expanded.add(id);else expanded.delete(id)}};
+      add(detail,"div",date(r.first)+" → "+date(r.last));
+      if(prior){
+        const old=prior.get(id);
+        add(detail,"div",old?t("Vorher · Meldungen / Besuche ","Previous · signals / visits ")+old.samples+" / "+(old.visits??"—"):t("Im Vergleichszeitraum nicht empfangen","Not seen in comparison"))
+      }
+      add(detail,"div",t("Stärkster Scanner im Mittel","Strongest average receiver")+" · "+(d.scanners[r.best]||r.best||"—"));
+      add(detail,"div",t("Minimum / Mittel / Maximum","Minimum / mean / maximum")+" · "+[r.low,r.avg,r.high].map(db).join(" / "));
+      for(const [src,v] of Object.entries(r.sources))add(detail,"small",(d.scanners[src]||src)+" · "+v.samples+" × · "+db(v.avg)).style.display="block";
+      if(r.complete){
+        add(detail,"small",t("Meldungen nach Ortsstunde · 00–23 Uhr","Signals by local hour · 00–23"));
+        const chart=add(detail,"div");chart.className="chart";chart.style.height="52px";
+        r.hours.forEach((v,i)=>{const n=add(chart,"div");n.style.height=100*v/Math.max(1,...r.hours)+"%";n.title=i+":00 · "+v});
+      }else add(detail,"small",t("Altdaten · fehlende Messwerte wurden nicht rekonstruiert.","Legacy data · missing measurements were not reconstructed."))
+    }
+  }
+  const self=this;
+  filters.oninput=()=>{page=0;render()};
+  const refresh=async()=>{
+    const d=this.data,runs=d.runs||[],live=d.mode==="learning",id=++request;
+    const periods=runs.map(r=>[String(r.session),date(r.session)]);
+    choices(choose,periods);choices(compare,[["",t("Vergleichen mit …","Compare with …")],...periods.filter(([k])=>k!==choose.value)]);
+    const sid=Number(choose.value);
+    actions.replaceChildren();
+    if(live){
+      this.btn(actions,d.paused?t("Fortsetzen","Resume"):t("Pausieren","Pause"),()=>this.control(d.paused?"resume":"pause",true));
+      this.btn(actions,t("Um 24 h verlängern","Extend by 24 h"),()=>this.control("extend",true));
+      this.btn(actions,t("Beenden","Finish"),()=>this.control("mode","normal"))
+    }else this.btn(actions,t("Lernphase starten","Start learning"),async()=>{choose.replaceChildren();selected.clear();await this.control("mode","learning")});
+    if(sid&&(!live||sid!==d.learning_start))this.btn(actions,t("Zeitraum löschen","Delete session"),async()=>{
+      if(confirm(date(sid)+" · "+t("Nur diese Lerndaten endgültig löschen?","Permanently delete only this learning session?"))){selected.clear();await this.control("drop_run",sid)}
+    }).className="danger";
+    if(!sid){
+      summary.replaceChildren();notice(summary,t("Keine gespeicherten Lernphasen. Während der Lernphase bleiben reguläre Meldungen stumm.","No stored sessions. Regular alerts are muted during learning."));
+      rows=[];run=null;prior=null;render();return
+    }
+    const [report,other]=await Promise.all([this.read("lesson",{start:sid}),compare.value?this.read("lesson",{start:Number(compare.value)}):null]);
+    if(request!==id||!x.contains(top))return;
+    run=report.run;rows=report.rows;prior=other?new Map(other.rows.map(r=>[r.address,r])):null;
+    const sources=new Set(rows.flatMap(r=>Object.keys(r.sources)));
+    choices(scanner,[["",t("Alle Scanner","All scanners")],...[...sources].map(s=>[s,d.scanners[s]||s])]);
+    summary.replaceChildren();
+    if(live&&sid===d.learning_start){
+      const now=d.paused||Date.now()/1000,remain=Math.max(0,d.until-now),pct=Math.min(100,100*(now-sid)/Math.max(1,d.until-sid));
+      const progress=add(summary,"progress");progress.max=100;progress.value=pct;progress.style="width:100%;accent-color:var(--primary-color)";
+      add(summary,"p",(d.paused?t("Pausiert","Paused"):t("Läuft","Running"))+" · "+pct.toFixed(1)+" % · "+duration(remain)+t(" übrig"," left")+(d.paused?"":" · "+date(d.until)))
+    }
+    const unknown=rows.filter(r=>(d.profiles[r.address]?.category||"unknown")==="unknown").length;
+    entry(summary,[date(sid),date(run?.finish)],[rows.length+t(" Adressen"," addresses"),unknown+t(" unbekannt"," unknown"),(rows.length-unknown)+t(" zugeordnet"," classified")],[sources.size+t(" empfangende Scanner"," receiving scanners"),rows.filter(r=>r.visits===1).length+t(" einmalig"," single visit"),rows.filter(r=>r.visits>1).length+t(" mehrfach"," multiple visits")]);
+    if(run){
+      add(summary,"p",t("Beobachtungszeit · Tag / Nacht ","Observed time · day / night ")+duration(run.observed-run.night)+" / "+duration(run.night));
+      if(run.legacy||run.observed<86400||Math.min(run.night,run.observed-run.night)<14400)notice(summary,run.legacy?t("Ältere Lernphase mit unvollständigen Messdaten.","Older session with incomplete measurements."):t("Einstufung ab 24 h Beobachtung mit mindestens 4 h am Tag und 4 h nachts. Nachtzeit 22–6 Uhr. Reguläre Meldungen sind während der Lernphase stumm.","Patterns require 24 h of observation with at least 4 h each of daytime and night (22–06). Regular alerts are muted during learning."))
+    }
+    if(prior){
+      const ids=new Set(rows.map(r=>r.address)),same=rows.filter(r=>prior.has(r.address)).length;
+      add(summary,"p",same+t(" gemeinsam · "," shared · ")+(ids.size-same)+t(" neu · "," new · ")+(prior.size-same)+t(" nur zuvor"," previous only"))
+    }
+    render()
+  };
+  choose.onchange=()=>{selected.clear();expanded.clear();page=0;this.run(refresh)};
+  compare.onchange=()=>this.run(refresh);
+  this.refreshLessons=()=>this.run(refresh);
+  this.refreshLessons()
+};
+
 if(!customElements.get("homesentinel-panel"))customElements.define("homesentinel-panel",HomeSentinel);

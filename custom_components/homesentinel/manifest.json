@@ -1,7 +1,7 @@
 {
   "domain": "homesentinel",
   "name": "HomeSentinel",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "config_flow": true,
   "dependencies": [
     "bluetooth",

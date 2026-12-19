@@ -148,9 +148,9 @@ class HomeSentinel extends HTMLElement{
     try{
       this.data=await this.ha.callWS({type:"homesentinel/status"});
       const {scanners,live,rows}=this.data;
-      const compatible=this.data.backend_version==="0.9.1";
+      const compatible=this.data.backend_version==="0.9.2";
       q("#build").className=compatible?"":"danger";
-      q("#build").textContent=compatible?"HomeSentinel 0.9.1":t("Oberfläche 0.9.1 · Backend ","UI 0.9.1 · Backend ")+(this.data.backend_version||t("älter als 0.9.1","older than 0.9.1"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
+      q("#build").textContent=compatible?"HomeSentinel 0.9.2":t("Oberfläche 0.9.2 · Backend ","UI 0.9.2 · Backend ")+(this.data.backend_version||t("älter als 0.9.2","older than 0.9.2"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
       q("#home output").textContent="";
       q("section").replaceChildren();
       for(const [label,n] of [["Scanner",Object.keys(scanners).length],[t("Aktive Adressen","Active addresses"),Object.keys(live).length],[t("Letzte Besuche","Recent visits"),rows.length]])add(add(q("section"),"div",label),"strong",n);
@@ -344,7 +344,7 @@ Object.assign(HomeSentinel.prototype,{
       }finally{b.disabled=false}
     });
     if(exists)b.className="danger";
-    b.disabled=this.data.backend_version!=="0.9.1";
+    b.disabled=this.data.backend_version!=="0.9.2";
   },
   eventName(e){
     return this.t(({arrived:"Ankunft",departed:"Abwesenheit",unknown_device:"Unbekanntes Gerät",new_device:"Erstsichtung",returned:"Wiederkehr",dwell:"Mindestdauer erreicht",adapter_enter:"Scanner betreten",adapter_leave:"Scanner verlassen",scanner_changed:"Scannerwechsel",signal_high:"Signal hoch",signal_low:"Signal niedrig",scanner_online:"Scanner verfügbar",scanner_offline:"Scanner ausgefallen",mode_changed:"Moduswechsel",learning_finished:"Lernphase beendet"})[e]||e,e.replaceAll("_"," "))

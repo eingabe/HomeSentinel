@@ -1,4 +1,4 @@
-# HomeSentinel 0.9.1 · Bluetooth
+# HomeSentinel 0.9.2 · Bluetooth
 
 [English guide](README.en.md) · [Teststand](ROADMAP.md)
 
@@ -12,7 +12,7 @@ HomeSentinel bündelt BLE-Sichtungen aus Home Assistant. Die Daten bleiben lokal
 
 [![HomeSentinel im Marketplace öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![HomeSentinel in Home Assistant einrichten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.1/HomeSentinel-0.9.1.zip) und manuell installieren.
+**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.2/HomeSentinel-0.9.2.zip) und manuell installieren.
 
 ## Installation und Update ab 0.2.2
 
@@ -131,7 +131,7 @@ Ein fehlender Scanner setzt davon abhängige Geräte auf unbekannt. Ein von HA w
 
 Diese Bluetooth-Version wurde lokal mit Beispieldaten geprüft. Die Abnahme auf realer Hardware steht aus. WLAN ist zurückgestellt.
 
-## Kartenupdate 0.9.1
+## Kartenupdate 0.9.2
 
 Direktes Update von 0.8.2 oder 0.9.0 wie oben beschrieben. Navigation und Filter bleiben beim Scrollen sichtbar. Schmale Filterleisten lassen sich seitlich verschieben. Vorhandene Karten und Scannerpositionen bleiben erhalten. Es gibt keine Änderung am Datenbankschema.
 

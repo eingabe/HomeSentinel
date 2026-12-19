@@ -1,4 +1,4 @@
-# HomeSentinel · Stand 0.9.1
+# HomeSentinel · Stand 0.9.2
 
 ## Lokal umgesetzt
 
@@ -20,6 +20,6 @@
 
 Optionales WLAN-Modul erst nach Abnahme des Bluetooth-Betriebs.
 
-## Kartenupdate 0.9.1
+## Kartenupdate 0.9.2
 - Geräteetiketten, Kategorie- und Ansichtsfilter, klickbare Liste, Live-Ansicht und Wiedergabe
 - Optionale Positionsschätzung für eigene Geräte. Geometrie und Rückfall auf Empfangsanzeige lokal geprüft.

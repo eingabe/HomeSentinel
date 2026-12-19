@@ -40,7 +40,7 @@ except ImportError:
 
 
 DOMAIN = "homesentinel"
-URL = "/homesentinel-assets/panel-091.js"
+URL = "/homesentinel-assets/panel-092.js"
 
 
 @websocket_api.websocket_command({vol.Required("type"): "homesentinel/status"})
@@ -55,7 +55,7 @@ def status(hass, connection, msg):
         msg["id"],
         {
             **runtime.data,
-            "backend_version": "0.9.1",
+            "backend_version": "0.9.2",
             "entities": runtime.inventory(),
         },
     )

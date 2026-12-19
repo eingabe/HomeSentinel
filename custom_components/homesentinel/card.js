@@ -12,7 +12,7 @@ class HomeSentinelCard extends HTMLElement {
         card.style="display:block;max-height:750px;overflow:auto";
         card.append(panel);root.replaceChildren(card);
         this.currentHA=ha;
-        import("/homesentinel-assets/panel-091.js").then(()=>{panel.hass=this.currentHA}).catch(()=>{root.textContent="HomeSentinel offline";this.panel=null});
+        import("/homesentinel-assets/panel-092.js").then(()=>{panel.hass=this.currentHA}).catch(()=>{root.textContent="HomeSentinel offline";this.panel=null});
       }
       this.currentHA=ha;
       if(customElements.get("homesentinel-panel"))this.panel.hass=ha;

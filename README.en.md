@@ -1,4 +1,4 @@
-# HomeSentinel 0.9.1 · Bluetooth
+# HomeSentinel 0.9.2 · Bluetooth
 
 [Deutsche Anleitung](README.de.md)
 
@@ -12,7 +12,7 @@ HomeSentinel records BLE observations from Home Assistant's existing Bluetooth s
 
 [![Open HomeSentinel in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![Set up HomeSentinel in Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.1/HomeSentinel-0.9.1.zip) and install manually.
+**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.2/HomeSentinel-0.9.2.zip) and install manually.
 
 ## Installation and direct upgrade from 0.2.2 or later
 
@@ -47,7 +47,7 @@ SQLite contains plain local identifiers. Visits, events and learning summaries d
 
 Address changes can split a device into multiple records. Company IDs may describe the payload vendor. Address type depends on the receiver. A scanner still reported as running may stop delivering measurements. This build has been tested with simulated data. Production hardware validation and Wi-Fi functionality remain outside this build.
 
-## Map update 0.9.1
+## Map update 0.9.2
 
 Upgrade directly from 0.8.2 using the steps above. Existing maps and settings are retained. Live and replay show category tags at the strongest mapped receiver with up to five tags per scanner and a scrollable device list. Tap a tag outside edit mode or select a list entry to isolate it. Clear selection returns to the overview. Last sightings uses the most recent 500 visits. Ignored devices are hidden by default.
 

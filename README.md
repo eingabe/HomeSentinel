@@ -32,7 +32,7 @@ Which Bluetooth devices can Home Assistant hear right now? Which scanner last de
 
 [English installation, upgrade and automation guide](README.en.md)
 
-## 0.9.2 · Vorabversion / Pre-release
+## [Aktuelle Version / Latest release](https://github.com/eingabe/HomeSentinel/releases/latest)
 
 Zielversion ist Home Assistant Core 2026.12.2. [Manueller ZIP-Download](https://github.com/eingabe/HomeSentinel/releases/download/v0.9.2/HomeSentinel-0.9.2.zip). Empfangsstärken liefern nur grobe Entfernungsschätzungen. Wechselnde Adressen können mehrere Einträge für dasselbe Gerät erzeugen.
 

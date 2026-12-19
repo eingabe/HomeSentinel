@@ -163,9 +163,9 @@ class HomeSentinel extends HTMLElement{
     try{
       this.data=await this.ha.callWS({type:"homesentinel/status"});
       const {scanners,live,rows}=this.data;
-      const compatible=this.data.backend_version==="0.11.0";
+      const compatible=this.data.backend_version==="0.12.0";
       q("#build").className=compatible?"":"danger";
-      q("#build").textContent=compatible?"HomeSentinel 0.11.0":t("Oberfläche 0.11.0 · Backend ","UI 0.11.0 · Backend ")+(this.data.backend_version||t("älter als 0.11.0","older than 0.11.0"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
+      q("#build").textContent=compatible?"HomeSentinel 0.12.0":t("Oberfläche 0.12.0 · Backend ","UI 0.12.0 · Backend ")+(this.data.backend_version||t("älter als 0.12.0","older than 0.12.0"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
       q("#home output").textContent="";
       q("section").replaceChildren();
       for(const [label,n] of [["Scanner",Object.keys(scanners).length],[t("Aktive Adressen","Active addresses"),Object.keys(live).length],[t("Letzte Besuche","Recent visits"),rows.length]])add(add(q("section"),"div",label),"strong",n);
@@ -260,7 +260,7 @@ Object.assign(HomeSentinel.prototype,{
   },
   updateView(force=false){
     if(!this.data)return;
-    const d=this.data,q=this.q,t=this.t,key=this.view,x=q("#extra");
+    const d=this.data,q=this.q,t=this.t,key=this.view;let x=q("#extra");
     q("#home").hidden=key!=="home";
     for(const b of q("#tabs").children)b.setAttribute("aria-pressed",b.dataset.key===(key==="device"?"devices":key));
     q("#mode").value=d.mode;
@@ -271,7 +271,15 @@ Object.assign(HomeSentinel.prototype,{
     if(key==="map"&&!force&&x.children.length){this.drawMap?.();return}
     if(!force&&x.children.length&&["device","storage"].includes(key))return;
     if(!force&&x.children.length&&["devices","events"].includes(key)){this.filterView?.();return}
-    x.replaceChildren();add(x,"h1",this.tabs[key]||t("Gerätedetails","Device details"));
+    if(key==="stats"&&x.querySelector(".liveStats")){
+      x=x.querySelector(".liveStats");x.replaceChildren()
+    }else{
+      x.replaceChildren();add(x,"h1",this.tabs[key]||t("Gerätedetails","Device details"));
+      if(key==="stats"){
+        this.periodView(add(x,"div"));
+        x=add(x,"div");x.className="liveStats";
+      }
+    }
     if(key==="map")return this.run(()=>this.mapView(x));
     if(key==="device")return this.run(()=>this.deviceView(x));
     if(key==="storage")return this.storageView(x);
@@ -323,6 +331,7 @@ Object.assign(HomeSentinel.prototype,{
       filter.oninput=kind.onchange=()=>{page=0;this.filterView()};this.filterView();return;
     }
     if(key==="learning")return this.learningView(x);
+    add(x,"h3",t("Gesamte gespeicherte Historie","All retained history"));
     const stats=Object.values(d.stats),hours=Array(24).fill(0);
     entry(x,[stats.length,t("Adressen","Addresses")],[stats.reduce((n,r)=>n+r.visits,0),t("Besuche","Visits")],[stats.reduce((n,r)=>n+r.samples,0),t("Sichtungen","Samples")]);
     if(d.hours)hours.splice(0,24,...d.hours);
@@ -359,7 +368,7 @@ Object.assign(HomeSentinel.prototype,{
       }finally{b.disabled=false}
     });
     if(exists)b.className="danger";
-    b.disabled=this.data.backend_version!=="0.11.0";
+    b.disabled=this.data.backend_version!=="0.12.0";
   },
   eventName(e){
     return this.t(({arrived:"Ankunft",departed:"Abwesenheit",unknown_device:"Unbekanntes Gerät",new_device:"Erstsichtung",returned:"Wiederkehr",dwell:"Mindestdauer erreicht",adapter_enter:"Scanner betreten",adapter_leave:"Scanner verlassen",scanner_changed:"Scannerwechsel",signal_high:"Signal hoch",signal_low:"Signal niedrig",scanner_online:"Scanner verfügbar",scanner_offline:"Scanner ausgefallen",mode_changed:"Moduswechsel",learning_finished:"Lernphase beendet"})[e]||e,e.replaceAll("_"," "))
@@ -923,6 +932,93 @@ HomeSentinel.prototype.scannerView=function(x){
     if(!saving)update()
   };
   update()
+};
+
+HomeSentinel.prototype.periodView=function(box){
+  const t=this.t;
+  add(box,"h3",t("Angekommen und wieder gegangen","Arrived and departed"));
+  const now=new Date(),format=d=>new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  const bar=tools(box);
+  const dateField=(label,value)=>{
+    const input=add(add(bar,"label",label),"input");
+    input.type="datetime-local";input.required=true;input.value=value;
+    return input
+  };
+  const start=dateField(t("Start","Start"),format(new Date(+now-3600000)));
+  const stop=dateField(t("Stopp","Stop"),format(now));
+  const search=add(bar,"button",t("Zeitraum auswerten","Show results"));search.className="primary";
+  add(box,"small",t("Browserzeit","Browser time")+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone+
+    t(" · Beide Minuten zählen mit. Als Abgang gilt die erkannte Abwesenheit nach dem Empfangs-Timeout. Die Aufbewahrungsfrist für Ereignisse gilt auch hier.",
+      " · Includes both minutes. Departure is confirmed after the reception timeout. Event retention applies."));
+  const result=add(box,"div");result.setAttribute("aria-live","polite");
+  let generation=0;
+  start.oninput=stop.oninput=()=>{generation++;result.replaceChildren();search.disabled=false};
+  search.onclick=async()=>{
+    const a=Date.parse(start.value)/1000,b=Date.parse(stop.value)/1000;
+    const token=++generation;
+    result.replaceChildren();
+    if(!start.validity.valid||!stop.validity.valid||!Number.isFinite(a)||!Number.isFinite(b)||a>b||
+       format(new Date(a*1000))!==start.value||format(new Date(b*1000))!==stop.value){
+      add(result,"output",t("Bitte Start und Stopp prüfen. Der Start darf nicht nach dem Stopp liegen.","Check both dates. Start cannot be later than stop."));return
+    }
+    search.disabled=true;
+    const progress=add(result,"p",t("Lade Aufenthalte …","Loading stays …"));
+    try{
+      const groups=new Map();let total=0,cursor=0,legacy=false;
+      while(true){
+        const batch=await this.read("completed",{start:a,end:b+60,cursor});
+        if(token!==generation||!box.isConnected)return;
+        for(const row of batch){
+          if(!groups.has(row.address))groups.set(row.address,[]);
+          groups.get(row.address).push(row);
+          if(row.last_signal==null)legacy=true;
+        }
+        total+=batch.length;
+        if(batch.length<500)break;
+        const next=batch.at(-1).id;
+        if(!next||(cursor&&next>=cursor))throw Error(t("Fehler beim Nachladen","Invalid page"));
+        cursor=next;progress.textContent=String(total)+" …"
+      }
+      result.replaceChildren();
+      if(!total){notice(result,t("Keine vollständigen Aufenthalte im gespeicherten Zeitraum gefunden.","No complete stays found in the retained period."));return}
+      const top=tools(result);
+      add(top,"b",groups.size+t(" Geräte · "," devices · ")+total+t(" Aufenthalte"," stays"));
+      this.btn(top,"JSON ↓",()=>download("completed",{start:a,endExclusive:b+60,devices:Array.from(groups,([address,stays])=>({address,stays}))}));
+      if(legacy)notice(result,t("Mit * markierte Aufenthalte stammen aus älteren Ereignispaaren. Fehlende Meldungen können das Ergebnis verfälschen.","* Older stays are reconstructed from event pairs. Missing events can affect results."));
+      const entries=[...groups],list=add(result,"div");
+      const source=s=>this.data.scanners[s]||this.data.scanner_settings?.rows?.[s]?.name||s||"—";
+      function showRow(parent,r){
+        const item=entry(parent,[t("Ankunft","Arrival"),this.date(r.arrival),source(r.entry_source)],
+          [t("Abgang","Departure")+(r.last_signal==null?" *":""),this.date(r.departure),source(r.exit_source)],
+          [duration(Math.round(r.departure-r.arrival)),r.last_signal==null?"":t("Letzter Empfang · ","Last signal · ")+this.date(r.last_signal)]);
+        return item
+      }
+      let pos=0;
+      const more=this.btn(result,t("Weitere Geräte","More devices"),()=>render());
+      const render=()=>{
+        for(const [address,stays] of entries.slice(pos,pos+50)){
+          const d=this.device(address),block=add(list,"div"),head=tools(block);
+          add(head,"b",d.alias||d.name||address);
+          if(d.alias||d.name)add(head,"small",address);
+          if(!this.embedded)this.btn(head,"Details",()=>this.go("device",address));
+          showRow.call(this,block,stays[0]);
+          if(stays.length>1){
+            const details=add(block,"details");
+            add(details,"summary",t("Weitere Aufenthalte","Other stays")+" · "+(stays.length-1));
+            details.ontoggle=()=>{
+              if(!details.open)return;
+              details.ontoggle=null;
+              for(const r of stays.slice(1))showRow.call(this,details,r)
+            }
+          }
+        }
+        pos+=50;more.hidden=pos>=entries.length
+      };
+      render()
+    }catch(error){
+      if(token===generation){result.replaceChildren();add(result,"output",error.message||String(error))}
+    }finally{if(token===generation)search.disabled=false}
+  }
 };
 
 if(!customElements.get("homesentinel-panel"))customElements.define("homesentinel-panel",HomeSentinel);

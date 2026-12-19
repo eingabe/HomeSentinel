@@ -1,4 +1,4 @@
-# HomeSentinel 0.11.0 · Bluetooth
+# HomeSentinel 0.12.0 · Bluetooth
 
 [English guide](README.en.md) · [Teststand](ROADMAP.md)
 
@@ -12,7 +12,7 @@ HomeSentinel bündelt BLE-Sichtungen aus Home Assistant. Die Daten bleiben lokal
 
 [![HomeSentinel im Marketplace öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![HomeSentinel in Home Assistant einrichten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.11.0/HomeSentinel-0.11.0.zip) und manuell installieren.
+**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.12.0/HomeSentinel-0.12.0.zip) und manuell installieren.
 
 ## Installation und Update ab 0.2.2
 
@@ -143,7 +143,7 @@ Die Option „Eigene Geräte schätzen“ ist standardmäßig aus. Vor der Nutzu
 
 Starte nach dem Update eine neue Lernphase. Du kannst sie pausieren, fortsetzen, um jeweils 24 Stunden verlängern oder beenden. Reguläre Meldungen bleiben während der Lernphase stumm. Wähle eine frühere Phase zum Vergleich aus. In den Gerätedetails siehst du die Meldungen nach Stunde, die beteiligten Scanner und die minimale, mittlere und maximale Signalstärke. Per Mehrfachauswahl änderst du die Kategorie mehrerer Adressen unter Beibehaltung der Namen und Beschreibungen. Exportiere die Ergebnisse bei Bedarf als JSON, bevor du eine abgeschlossene Phase löschst.
 
-**6.226 Meldungen in 16 Minuten können zu einem einzigen Besuch gehören.** Gleichzeitige Empfangsintervalle mehrerer Scanner zählen bei der geschätzten Dauer nur einmal. Die eingestellte Besuchspause trennt Besuche. Nach dem Fortsetzen beginnt ein neuer Abschnitt. Eine wechselnde Bluetooth-Adresse kann eine neue Zeile erzeugen.
+**1.200 Meldungen in 10 Minuten können zu einem einzigen Besuch gehören.** Gleichzeitige Empfangsintervalle mehrerer Scanner zählen bei der geschätzten Dauer nur einmal. Die eingestellte Besuchspause trennt Besuche. Nach dem Fortsetzen beginnt ein neuer Abschnitt. Eine wechselnde Bluetooth-Adresse kann eine neue Zeile erzeugen.
 
 Für eine Einstufung braucht HomeSentinel mindestens 24 Stunden Beobachtung mit mindestens vier Stunden tagsüber und vier Stunden nachts (22–6 Uhr in der HA-Zeitzone). Pausen und Zeiten ohne verfügbaren ausgewählten Scanner zählen nicht zur Beobachtung. „Nur nachts“ gilt allein für die ausgewählte Phase. Die Einstufung setzt keine Kategorie automatisch.
 
@@ -156,3 +156,11 @@ Unter **HomeSentinel → Scanner** siehst du die verfügbaren Bluetooth-Empfäng
 Öffne **Schwellwerte und Kalibrierung** am gewünschten Scanner. Die Erfassungsgrenze filtert schwache Signale (Vorgabe −90 dBm). Die Meldeschwelle steuert das Ereignis `signal_high` (Vorgabe −70 dBm). Die Übersicht berücksichtigt den Zuschlag des aktuellen Modus. Passe bei Bedarf Referenzsignal, Signalkorrektur, Dämpfung und Glättung an. Leere Felder verwenden wieder den jeweiligen Standard.
 
 Ändere mehrere Scanner und klicke einmal auf **Speichern**. HA lädt die Integration danach neu. Währenddessen kann die Anzeige kurz unterbrochen sein. Globale Vorgaben erreichst du unter **Einstellungen → Geräte & Dienste → HomeSentinel → Konfigurieren**.
+
+## Angekommen und wieder gegangen
+
+Wähle unter **Statistik** für **Start** und **Stopp** jeweils Datum und Uhrzeit und klicke auf **Zeitraum auswerten**. Die Auswahl verwendet die Zeitzone des Browsers und schließt beide Minuten ein. Voreingestellt ist die letzte Stunde.
+
+Ein Gerät erscheint, wenn Ankunft und bestätigter Abgang in diesem Zeitraum liegen. Öffne weitere Aufenthalte für wiederholte Besuche. Die Liste zeigt die beteiligten Scanner, den letzten Empfang (soweit bekannt) und die Dauer bis zum bestätigten Abgang einschließlich der Wartezeit. JSON exportiert alle Treffer. Die allgemeinen Statistiken darunter bleiben unabhängig vom Zeitraum.
+
+Ein Scannerwechsel oder ein Empfangsausfall allein gilt nicht als Abgang. Nach Neustarts können bereits anwesende Geräte nicht sicher als neu eingetroffen erkannt werden. Ab 0.12.0 werden abgeschlossene Aufenthalte unabhängig von der Meldesperre für die Dauer der Ereignisaufbewahrung gespeichert. Ältere Ergebnisse mit Stern stammen aus erhaltenen Ereignispaaren und können lückenhaft sein.

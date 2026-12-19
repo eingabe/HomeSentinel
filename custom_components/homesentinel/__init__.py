@@ -43,7 +43,7 @@ except ImportError:
 
 
 DOMAIN = "homesentinel"
-URL = "/homesentinel-assets/panel-0110.js"
+URL = "/homesentinel-assets/panel-0120.js"
 
 
 @websocket_api.websocket_command({vol.Required("type"): "homesentinel/status"})
@@ -58,7 +58,7 @@ def status(hass, connection, msg):
         msg["id"],
         {
             **runtime.data,
-            "backend_version": "0.11.0",
+            "backend_version": "0.12.0",
             "entities": runtime.inventory(),
         },
     )
@@ -78,7 +78,19 @@ PROFILE_SCHEMA = vol.Schema(
     {
         vol.Required("type"): "homesentinel/read",
         vol.Required("kind"): vol.In(
-            ("signals", "history", "maps", "backup", "lesson", "events", "switches")
+            (
+                "signals",
+                "history",
+                "maps",
+                "backup",
+                "lesson",
+                "events",
+                "switches",
+                "completed",
+            )
+        ),
+        vol.Optional("cursor", default=0): vol.All(
+            int, vol.Range(min=0, max=2**63 - 1)
         ),
         vol.Optional("start", default=0): vol.Coerce(float),
         vol.Optional("end", default=0): vol.Coerce(float),
@@ -104,6 +116,7 @@ async def read(hass, connection, msg):
         msg["start"],
         msg["end"],
         msg["address"],
+        msg["cursor"],
     )
     if msg["kind"] == "backup":
         data["options"] = dict(hass.data[DOMAIN].entry_options)
@@ -308,6 +321,7 @@ async def async_setup_entry(hass, entry):
         async with lock:
             batch, tracker.pending = tracker.pending, {}
             events, tracker.events = tracker.events, []
+            completed, tracker.completed = tracker.completed, []
             meta, tracker.meta = tracker.meta, {}
             try:
                 return await job(
@@ -327,8 +341,10 @@ async def async_setup_entry(hass, entry):
                     tracker.learning
                     if tracker.mode == "learning" and not tracker.paused
                     else 0,
+                    completed,
                 )
             except Exception:
+                tracker.completed[:0] = completed
                 tracker.events[:0] = events
                 tracker.meta = {**meta, **tracker.meta}
                 for key, value in batch.items():
@@ -544,6 +560,9 @@ async def async_setup_entry(hass, entry):
                         tracker.meta.pop(value, None)
                         tracker.events = [
                             e for e in tracker.events if e["address"] != value
+                        ]
+                        tracker.completed = [
+                            r for r in tracker.completed if r[0] != value
                         ]
                         tracker.unknown.discard(value)
                     else:

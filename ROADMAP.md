@@ -1,4 +1,4 @@
-# HomeSentinel · Stand 0.11.0
+# HomeSentinel · Stand 0.12.0
 
 ## Lokal umgesetzt
 
@@ -31,3 +31,6 @@ Optionales WLAN-Modul erst nach Abnahme des Bluetooth-Betriebs.
 
 ## 0.11.0
 - Scanner direkt im Panel verwalten, Schwellwerte und Kalibrierung gesammelt speichern. HA-Optionsdialog wieder separat erreichbar.
+
+## 0.12.0
+- Zeitraumabfrage für vollständige Aufenthalte mit Geräteübersicht, Einzelzeiten und Export.

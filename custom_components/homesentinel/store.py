@@ -7,7 +7,39 @@ import sqlite3
 from contextlib import closing
 
 
-def update(path, samples, now, options, events=(), metadata=None, learning=0):
+def save_completed(db, completed, cutoff):
+    """Keep independent presence intervals, even when notifications are muted."""
+    if not db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='completed'"
+    ).fetchone():
+        if not db.in_transaction:
+            db.execute("BEGIN")
+        db.execute("""CREATE TABLE completed(
+            id INTEGER PRIMARY KEY, address TEXT NOT NULL, arrival REAL NOT NULL,
+            departure REAL NOT NULL, entry_source TEXT, exit_source TEXT, last_signal REAL)""")
+        db.execute("CREATE INDEX completed_time ON completed(departure)")
+        # Older installations only retained notification pairs. Do not infer
+        # departures from the last signal or from a change of receiver.
+        db.execute(
+            """INSERT INTO completed(address,arrival,departure,entry_source,exit_source)
+          SELECT address,arrival,ts,entry_source,source FROM (
+            SELECT address,ts,source,event,lag(event) OVER w AS prior,
+            lag(ts) OVER w AS arrival,lag(source) OVER w AS entry_source
+            FROM events WHERE event IN ('arrived','departed') AND address!='' AND ts>=?
+            WINDOW w AS (PARTITION BY address ORDER BY ts,rowid)
+          ) WHERE event='departed' AND prior='arrived' ORDER BY ts""",
+            (cutoff,),
+        )
+    db.executemany(
+        "INSERT INTO completed(address,arrival,departure,entry_source,exit_source,last_signal) VALUES(?,?,?,?,?,?)",
+        completed,
+    )
+    db.execute("DELETE FROM completed WHERE departure<? OR arrival<?", (cutoff, cutoff))
+
+
+def update(
+    path, samples, now, options, events=(), metadata=None, learning=0, completed=()
+):
     with closing(sqlite3.connect(path)) as db, db:
         db.row_factory = sqlite3.Row
         db.execute("""CREATE TABLE IF NOT EXISTS visits(
@@ -39,6 +71,7 @@ def update(path, samples, now, options, events=(), metadata=None, learning=0):
             )
             db.execute("PRAGMA user_version=4")
         migrate_learning(db)
+        save_completed(db, completed, now - options.get("event_days", 30) * 86400)
         if learning:
             zone = observe(db, learning, now, options)
         db.executemany(
@@ -299,9 +332,25 @@ def dashboard(path, since=0, excluded=(), timezone="UTC"):
         }
 
 
-def read_extra(path, kind, start=0, end=0, addr=""):
+def read_extra(path, kind, start=0, end=0, addr="", cursor=0):
     with closing(sqlite3.connect(path)) as db:
         db.row_factory = sqlite3.Row
+        if kind == "completed":
+            if not (
+                math.isfinite(start)
+                and math.isfinite(end)
+                and 0 <= start < end
+                and 0 <= cursor < 2**63
+            ):
+                raise ValueError("Invalid period or cursor")
+            return [
+                dict(row)
+                for row in db.execute(
+                    """SELECT * FROM completed WHERE arrival>=? AND departure>=? AND departure<? AND id<?
+                ORDER BY id DESC LIMIT 500""",
+                    (start, start, end, cursor or 9223372036854775807),
+                )
+            ]
         if kind == "events":
             return [
                 dict(r)
@@ -370,6 +419,7 @@ def manage(path, action, data):
         elif action in ("clear", "delete"):
             for table in (
                 "profiles",
+                "completed",
                 "visits",
                 "events",
                 "metadata",
@@ -403,6 +453,7 @@ class Monitor(Tracker):
         self.until = 0
         self.present = {}
         self.events = []
+        self.completed = []
         self.meta = {}
         self.profiles = {}
         self.history = {}
@@ -522,6 +573,8 @@ class Monitor(Tracker):
                 "candidate": "",
                 "since": now,
             }
+            if not recovering and now >= self.warmup:
+                self.present[address]["entry_source"] = src
             for event, condition in (
                 ("arrived", True),
                 ("new_device", previous is None and address not in self.profiles),
@@ -577,6 +630,10 @@ class Monitor(Tracker):
                 del self.present[addr]
                 continue
             if not signals and now - p["last"] >= o.get("timeout", 120):
+                if "entry_source" in p:
+                    self.completed.append(
+                        (addr, p["start"], now, p["entry_source"], best, p["last"])
+                    )
                 if self.allowed((addr, ""), "departed", now):
                     self.record("departed", now, addr, best)
                 del self.present[addr]

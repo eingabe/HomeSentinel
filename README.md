@@ -2,7 +2,7 @@
 
 # HomeSentinel · Bluetooth für Home Assistant
 
-[Deutsch](README.de.md) · [English](README.en.md) · [Download v0.11.0](https://github.com/eingabe/HomeSentinel/releases/tag/v0.11.0)
+[Deutsch](README.de.md) · [English](README.en.md) · [Download v0.12.0](https://github.com/eingabe/HomeSentinel/releases/tag/v0.12.0)
 
 [![HomeSentinel im Marketplace öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![HomeSentinel in Home Assistant einrichten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
@@ -12,7 +12,7 @@
 
 ## Deutsch
 
-**Neu in 0.11.0** · Scanner direkt im Panel auswählen, kalibrieren und gemeinsam speichern.
+**Neu in 0.12.0** · Unter Statistik vollständige Aufenthalte zwischen Start und Stopp finden.
 
 Welche Bluetooth-Geräte empfängt Home Assistant gerade? Welcher Scanner hat ein Gerät zuletzt gesehen? HomeSentinel beantwortet diese Fragen in einem eigenen Dashboard. Die Integration nutzt vorhandene Bluetooth-Low-Energy-Scanner und Proxys und speichert die Daten lokal in SQLite.
 
@@ -25,7 +25,7 @@ Welche Bluetooth-Geräte empfängt Home Assistant gerade? Welcher Scanner hat ei
 
 ## English
 
-**New in 0.11.0** · Enable, calibrate and save multiple scanners directly in the panel.
+**New in 0.12.0** · Find devices that arrived and departed within a selected period in Statistics.
 
 Which Bluetooth devices can Home Assistant hear right now? Which scanner last detected a device? HomeSentinel brings those answers together in a dedicated dashboard. It uses existing Bluetooth Low Energy scanners and proxies and stores observations locally in SQLite.
 
@@ -38,6 +38,6 @@ Which Bluetooth devices can Home Assistant hear right now? Which scanner last de
 
 ## [Aktuelle Version / Latest release](https://github.com/eingabe/HomeSentinel/releases/latest)
 
-Zielversion ist Home Assistant Core 2026.12.2. [Manueller ZIP-Download](https://github.com/eingabe/HomeSentinel/releases/download/v0.11.0/HomeSentinel-0.11.0.zip). Empfangsstärken liefern nur grobe Entfernungsschätzungen. Wechselnde Adressen können mehrere Einträge für dasselbe Gerät erzeugen.
+Zielversion ist Home Assistant Core 2026.12.2. [Manueller ZIP-Download](https://github.com/eingabe/HomeSentinel/releases/download/v0.12.0/HomeSentinel-0.12.0.zip). Empfangsstärken liefern nur grobe Entfernungsschätzungen. Wechselnde Adressen können mehrere Einträge für dasselbe Gerät erzeugen.
 
-Targets Home Assistant Core 2026.12.2. [Manual ZIP download](https://github.com/eingabe/HomeSentinel/releases/download/v0.11.0/HomeSentinel-0.11.0.zip). Signal strength provides only rough distance estimates. A single device may appear under several rotating addresses.
+Targets Home Assistant Core 2026.12.2. [Manual ZIP download](https://github.com/eingabe/HomeSentinel/releases/download/v0.12.0/HomeSentinel-0.12.0.zip). Signal strength provides only rough distance estimates. A single device may appear under several rotating addresses.

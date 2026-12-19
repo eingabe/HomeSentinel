@@ -1,4 +1,4 @@
-# HomeSentinel 0.11.0 · Bluetooth
+# HomeSentinel 0.12.0 · Bluetooth
 
 [Deutsche Anleitung](README.de.md)
 
@@ -12,7 +12,7 @@ HomeSentinel records BLE observations from Home Assistant's existing Bluetooth s
 
 [![Open HomeSentinel in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![Set up HomeSentinel in Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.11.0/HomeSentinel-0.11.0.zip) and install manually.
+**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.12.0/HomeSentinel-0.12.0.zip) and install manually.
 
 ## Installation and direct upgrade from 0.2.2 or later
 
@@ -57,7 +57,7 @@ Enable estimates only after calibrating your receivers and map scale. Estimates 
 
 Start a fresh session after upgrading. You can pause, resume, extend by 24 hours at a time or stop. Regular alerts stay muted during learning. Choose a previous session to compare results. Expand a device to see hourly reports, receivers and minimum, mean and maximum signal strength. Select multiple addresses to change their category while keeping names and notes. Export the results as JSON before deleting a completed session if you need a copy.
 
-**A device can send 6,226 reports in 16 minutes during a single visit.** Overlapping receiver intervals count once toward estimated reception time. The configured visit gap separates visits. Resuming starts a new segment. A rotating Bluetooth address can create a new row.
+**A device can send 1,200 reports in 10 minutes during a single visit.** Overlapping receiver intervals count once toward estimated reception time. The configured visit gap separates visits. Resuming starts a new segment. A rotating Bluetooth address can create a new row.
 
 Classification requires at least 24 hours of observation, including at least four hours each of daytime and night (22:00–06:00 HA local time). Pauses and periods without an available included scanner do not count toward coverage. “Night only” applies to the selected session. Classifications never assign profile categories automatically.
 
@@ -70,3 +70,11 @@ Open **HomeSentinel → Scanners** to see available Bluetooth receivers and prev
 Expand **Thresholds and calibration** on any scanner. Minimum RSSI filters weak signals (default −90 dBm). The alert threshold controls the `signal_high` event (default −70 dBm). The summary includes the current mode offset. Adjust the reference signal, signal offset, attenuation and smoothing as needed. Clear a field to inherit its default.
 
 Change several receivers and click **Save** once. HA reloads the integration, which may briefly interrupt the display. For global defaults, open **Settings → Devices & services → HomeSentinel → Configure**.
+
+## Arrived and departed
+
+In **Statistics**, set a date and time for **Start** and **Stop** and click **Show results**. Both minutes are included in browser local time. The default range is the last hour.
+
+Devices appear when both arrival and confirmed departure fall within the selected period. Expand repeat stays for each device. The list shows scanners, last signal when available and duration through confirmed departure including the timeout. JSON exports all results. The overall statistics below are independent of this period.
+
+Changing scanners or losing a scanner alone does not count as a departure. After a restart, devices already present cannot be identified as new arrivals reliably. From 0.12.0, complete stays are recorded independently of alert cooldown and follow event retention. Older results marked with an asterisk are reconstructed from retained event pairs and may be incomplete.

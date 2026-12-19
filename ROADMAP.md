@@ -1,0 +1,25 @@
+# HomeSentinel · Stand 0.9.1
+
+## Lokal umgesetzt
+
+- Bluetooth-Empfang mit HA-Scannern, Ausschlüssen, individuellen Grenzen, Signalglättung, Ausfallbehandlung und Betriebsmodi
+- Besuchskompression, Geräteprofile, Lernphase, Ereignisse und Tagesstatistik
+- Karten, Maßstab, Empfangsringe, Heatmap und zeitliche Wiedergabe
+- HA-Sensoren, optionale Gerätesensoren, Modusauswahl und Lovelace-Karte
+- Lokale Datenspeicherung, Übernahme von Schema 2, Aufbewahrung, Export, Import und Diagnose
+- Deutsche und englische Oberfläche und Handbücher, lokales Git-Repository und CI-Konfiguration
+
+## Abnahme auf echter Hardware
+
+- Durchgängiger Betrieb mit zwölf gemischten Scannern, Ausfall und Wiederanmeldung eines Proxys
+- Vergleich der gemeldeten Signalwerte mit Kalibrierung an bekannten Positionen
+- Neustart, Profilpflege, Berechtigungen, Speicherbedarf über mehrere Tage, HA-App und Dashboard-Ressourcen
+- HACS-Validierung und Lizenzentscheidung
+
+## Später
+
+Optionales WLAN-Modul erst nach Abnahme des Bluetooth-Betriebs.
+
+## Kartenupdate 0.9.1
+- Geräteetiketten, Kategorie- und Ansichtsfilter, klickbare Liste, Live-Ansicht und Wiedergabe
+- Optionale Positionsschätzung für eigene Geräte. Geometrie und Rückfall auf Empfangsanzeige lokal geprüft.

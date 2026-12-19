@@ -1,0 +1,40 @@
+save_profile:
+  fields:
+    address:
+      required: true
+      selector:
+        text: {}
+    alias:
+      required: true
+      selector:
+        text: {}
+    description:
+      selector:
+        text: {}
+    category:
+      required: true
+      selector:
+        select:
+          options: [unknown, own, known, watch, suspicious, ignored]
+
+control:
+  fields:
+    action:
+      required: true
+      selector:
+        select:
+          options: [mode, track, remove_sensor, enable_sensor, maps, restore, delete, clear, compact]
+    value:
+      selector:
+        text: {}
+
+set_sensor:
+  fields:
+    key:
+      required: true
+      selector:
+        text: {}
+    enabled:
+      required: true
+      selector:
+        boolean: {}

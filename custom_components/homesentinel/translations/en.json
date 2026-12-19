@@ -1,0 +1,146 @@
+{
+  "title": "HomeSentinel",
+  "config": {
+    "step": {
+      "user": {
+        "title": "HomeSentinel",
+        "description": "Store BLE observations from all scanners locally for 30 days? Configure exclusions and retention afterwards."
+      }
+    },
+    "abort": {
+      "already_configured": "Already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "general": {
+        "title": "Bluetooth",
+        "data": {
+          "excluded": "Excluded scanners",
+          "floor": "Minimum RSSI (dBm)",
+          "threshold": "Alert threshold (dBm)",
+          "timeout": "Offline after (s)",
+          "gap": "New visit after (s)",
+          "cooldown": "Event cooldown (s)",
+          "days": "Retention (days)",
+          "sidebar": "Show in sidebar"
+        },
+        "description": "[Open HomeSentinel](/homesentinel)"
+      },
+      "init": {
+        "title": "HomeSentinel",
+        "menu_options": {
+          "general": "General and sidebar",
+          "scanner": "Scanner thresholds",
+          "advanced": "Advanced and retention"
+        }
+      },
+      "scanner": {
+        "title": "Bluetooth",
+        "data": {
+          "source": "Scanner"
+        }
+      },
+      "edit": {
+        "title": "Scanner \u00b7 {source}",
+        "description": "{source} \u00b7 Standard {floor} / {threshold} dBm. Disable the corresponding default switch to override.Leave calibration blank for defaults.",
+        "data": {
+          "floor": "Minimum RSSI (dBm)",
+          "threshold": "Alert threshold (dBm)",
+          "inherit_floor": "Use default for Minimum RSSI (dBm)",
+          "inherit_threshold": "Use default for Alert threshold (dBm)",
+          "reference": "Reference at 1 m (dBm)",
+          "attenuation": "Path loss exponent",
+          "smoothing": "Smoothing (s)",
+          "offset": "Signal correction (dB)"
+        }
+      },
+      "advanced": {
+        "title": "Advanced and retention",
+        "data": {
+          "adapter_timeout": "Scanner timeout (s)",
+          "hold": "Switch delay (s)",
+          "margin": "Switch margin (dB)",
+          "dwell": "Minimum presence (s)",
+          "return_hours": "Return after (h)",
+          "outage": "Outage delay (s)",
+          "learn_days": "Learning period (days)",
+          "interval": "Signal interval (s)",
+          "signal_days": "Signal retention (days)",
+          "event_days": "Event retention (days)",
+          "reference": "Reference at 1 m (dBm)",
+          "attenuation": "Path loss exponent",
+          "smoothing": "Smoothing (s)",
+          "night_delta": "Night alert offset (dB)",
+          "away_delta": "Away alert offset (dB)",
+          "stat_days": "Daily statistics (days)",
+          "lesson_days": "Learning retention (days)"
+        }
+      }
+    },
+    "abort": {
+      "empty": "No scanners available"
+    },
+    "error": {
+      "gap": "Visit gap must be at least the offline timeout."
+    }
+  },
+  "services": {
+    "save_profile": {
+      "name": "Save profile",
+      "description": "Save a Bluetooth profile.",
+      "fields": {
+        "address": {
+          "name": "Address"
+        },
+        "alias": {
+          "name": "Name"
+        },
+        "description": {
+          "name": "Description"
+        },
+        "category": {
+          "name": "Category"
+        }
+      }
+    },
+    "control": {
+      "name": "Manage",
+      "description": "Manage mode and data.",
+      "fields": {
+        "action": {
+          "name": "Action"
+        },
+        "value": {
+          "name": "Value"
+        }
+      }
+    },
+    "set_sensor": {
+      "name": "Manage HA sensor",
+      "description": "Enable or remove a HomeSentinel sensor.",
+      "fields": {
+        "key": {
+          "name": "Sensor key"
+        },
+        "enabled": {
+          "name": "Enabled"
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "state": {
+          "normal": "Normal",
+          "away": "Away",
+          "night": "Night",
+          "learning": "Learning",
+          "maintenance": "Maintenance",
+          "disabled": "Disabled"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "title": "HomeSentinel",
+  "config": {
+    "step": {
+      "user": {
+        "title": "HomeSentinel",
+        "description": "BLE-Sichtungen aller Scanner lokal f\u00fcr 30 Tage speichern? Scanner und Dauer lassen sich anschlie\u00dfend konfigurieren."
+      }
+    },
+    "abort": {
+      "already_configured": "Bereits eingerichtet"
+    }
+  },
+  "options": {
+    "step": {
+      "general": {
+        "title": "Bluetooth",
+        "data": {
+          "excluded": "Ausgeschlossene Scanner",
+          "floor": "Erfassungsgrenze (dBm)",
+          "threshold": "Meldeschwelle (dBm)",
+          "timeout": "Offline nach (s)",
+          "gap": "Neuer Besuch nach (s)",
+          "cooldown": "Wiederholungssperre je Ereignis (s)",
+          "days": "Aufbewahrung (Tage)",
+          "sidebar": "In der Seitenleiste anzeigen"
+        },
+        "description": "[HomeSentinel \u00f6ffnen](/homesentinel)"
+      },
+      "init": {
+        "title": "HomeSentinel",
+        "menu_options": {
+          "general": "Allgemein und Seitenleiste",
+          "scanner": "Schwellwerte pro Scanner",
+          "advanced": "Erweitert und Aufbewahrung"
+        }
+      },
+      "scanner": {
+        "title": "Bluetooth",
+        "data": {
+          "source": "Scanner"
+        }
+      },
+      "edit": {
+        "title": "Scanner \u00b7 {source}",
+        "description": "{source} \u00b7 Standard {floor} / {threshold} dBm. Zum \u00dcberschreiben den jeweiligen Standardschalter ausschalten. Kalibrierfelder f\u00fcr Standardwerte leer lassen.",
+        "data": {
+          "floor": "Erfassungsgrenze (dBm)",
+          "threshold": "Meldeschwelle (dBm)",
+          "inherit_floor": "Standard verwenden f\u00fcr Erfassungsgrenze (dBm)",
+          "inherit_threshold": "Standard verwenden f\u00fcr Meldeschwelle (dBm)",
+          "reference": "Referenzsignal bei 1 m (dBm)",
+          "attenuation": "D\u00e4mpfungsfaktor",
+          "smoothing": "Gl\u00e4ttung (s)",
+          "offset": "Signalkorrektur (dB)"
+        }
+      },
+      "advanced": {
+        "title": "Erweitert und Aufbewahrung",
+        "data": {
+          "adapter_timeout": "Scanner verlassen nach (s)",
+          "hold": "Wechsel best\u00e4tigen nach (s)",
+          "margin": "Mindestvorsprung (dB)",
+          "dwell": "Mindestanwesenheit (s)",
+          "return_hours": "Wiederkehr nach (h)",
+          "outage": "Ausfallverz\u00f6gerung (s)",
+          "learn_days": "Lernphase (Tage)",
+          "interval": "Verlaufsaufl\u00f6sung (s)",
+          "signal_days": "Signalverlauf (Tage)",
+          "event_days": "Ereignisse (Tage)",
+          "reference": "Referenzsignal bei 1 m (dBm)",
+          "attenuation": "D\u00e4mpfungsfaktor",
+          "smoothing": "Gl\u00e4ttung (s)",
+          "night_delta": "Nacht \u00b7 \u00c4nderung der Meldeschwelle (dB)",
+          "away_delta": "Abwesend \u00b7 \u00c4nderung der Meldeschwelle (dB)",
+          "stat_days": "Tagesstatistiken (Tage)",
+          "lesson_days": "Lerndaten (Tage)"
+        }
+      }
+    },
+    "abort": {
+      "empty": "Keine Scanner verf\u00fcgbar"
+    },
+    "error": {
+      "gap": "Besuchsabstand muss mindestens der Offline-Zeit entsprechen."
+    }
+  },
+  "services": {
+    "save_profile": {
+      "name": "Profil speichern",
+      "description": "Speichert ein Bluetooth-Profil.",
+      "fields": {
+        "address": {
+          "name": "Adresse"
+        },
+        "alias": {
+          "name": "Eigener Name"
+        },
+        "description": {
+          "name": "Beschreibung"
+        },
+        "category": {
+          "name": "Kategorie"
+        }
+      }
+    },
+    "control": {
+      "name": "Verwalten",
+      "description": "Betriebsmodus und Daten verwalten.",
+      "fields": {
+        "action": {
+          "name": "Aktion"
+        },
+        "value": {
+          "name": "Wert"
+        }
+      }
+    },
+    "set_sensor": {
+      "name": "HA-Sensor verwalten",
+      "description": "Aktiviert oder entfernt einen HomeSentinel-Sensor.",
+      "fields": {
+        "key": {
+          "name": "Sensorschl\u00fcssel"
+        },
+        "enabled": {
+          "name": "Aktiviert"
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "state": {
+          "normal": "Normal",
+          "away": "Abwesend",
+          "night": "Nacht",
+          "learning": "Lernphase",
+          "maintenance": "Wartung",
+          "disabled": "Deaktiviert"
+        }
+      }
+    }
+  }
+}

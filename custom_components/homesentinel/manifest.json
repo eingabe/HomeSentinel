@@ -1,0 +1,19 @@
+{
+  "domain": "homesentinel",
+  "name": "HomeSentinel",
+  "version": "0.9.1",
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth",
+    "frontend",
+    "panel_custom",
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/eingabe/HomeSentinel",
+  "codeowners": [
+    "@eingabe"
+  ],
+  "iot_class": "local_push",
+  "integration_type": "service"
+}

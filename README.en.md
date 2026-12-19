@@ -1,0 +1,44 @@
+# HomeSentinel 0.9.1 · Bluetooth
+
+[Deutsche Anleitung](README.de.md)
+
+HomeSentinel records BLE observations from Home Assistant's existing Bluetooth scanners, including proxies. It requires no cloud credentials or ESPHome firmware changes. It is not a reliable means of identifying people.
+
+## Installation and direct upgrade from 0.2.2 or later
+
+1. Back up Home Assistant including /config/homesentinel.sqlite3 and store the backup outside the VM. Stop HA before making a standalone file copy of SQLite.
+2. Extract the ZIP and copy only custom_components/homesentinel to /config/custom_components/homesentinel. Keep the existing database and integration entry. Restart HA and hard-refresh your browser.
+3. For a new installation, add HomeSentinel under Settings → Devices & services. Target core version is 2026.12.2. Existing profiles and visits migrate automatically to schema 4. Replay starts with new observations. To revert, restore the previous files and database together.
+4. Open /homesentinel as an administrator. The sidebar entry can be hidden in integration options. The panel remains reachable by URL and from general options.
+
+## Configuration
+
+Set scanner exclusions first. Minimum RSSI defaults to −90 dBm and alert threshold to −70 dBm. Each scanner can inherit or override both values. Scanner calibration accepts a 1 m reference, signal correction, path loss exponent and smoothing time. Defaults are −59 dBm, 0 dB correction, exponent 2 and 10 seconds. Distance is a rough estimate. Transmitter power, bodies, walls and antenna differences affect it.
+
+Defaults are 60 seconds for scanner timeout, 120 seconds for global offline, 30 minutes for visit separation, 5 dB and 15 seconds for confirmed scanner changes, 5 minutes for dwell and event cooldown, 24 hours for return, 30 seconds for scanner failure and 7 days for learning. The initial offline interval after loading suppresses regular HA alerts. Long-running visits include brief gaps.
+
+## Panel
+
+Overview filters the latest 500 visits. Uncheck the latest-only option to see earlier visits. Devices includes retained addresses and profiles. Open Details to see up to 1,000 visits, previous sightings, confirmed receiver and signal estimates. Edit the alias, description and category or enable an individual HA presence sensor. Clearing both text fields and selecting Unknown removes the profile. Ignored devices remain visible but do not produce regular HA events.
+
+Events filters the last 500 entries, including muted observations. Statistics includes hourly visit starts, daily reception counts and scanner status. Learning distinguishes recurring, one-time and night-only signals. Night is 22:00–06:00 in the HA time zone. Daily summaries use UTC.
+
+For Maps, upload a floor plan, set its width in metres or calibrate two points. Select a scanner, enable editing, tap or drag to place it, then save. Maps are shared through local storage on the HA host. Up to 12 rasterized plans and 6 MB of encoded data are supported. Select one address to see rings. Dashed limits illustrate ±6 dB, not a confidence interval. Heat shows reception at scanners, not a person's position. Load a time range for replay, up to 20,000 signal rows per request. Current calibration and interval settings apply.
+
+## Automations and cards
+
+Use the mode select entity with normal, away, night, learning, maintenance and disabled. Away and night offsets adjust alert thresholds. Learning and maintenance mute regular alerts. Disabled stops collection. Configure all notifications in HA. Listen for homesentinel_event and filter on event, category, source or mode. Payload also includes address, alias, previous, rssi and ts. Supported events are arrived, departed, new_device, unknown_device, returned, dwell, adapter_enter, adapter_leave, scanner_changed, scanner_online, scanner_offline, signal_high, signal_low, mode_changed and learning_finished. See the [German guide](README.de.md) for a YAML example.
+
+Dashboard cards use type custom:homesentinel-card. Set entities to an array of sensor IDs or specify view as home, map, stats or events for an admin panel. Use HA sensors to remove even renamed or stale HomeSentinel sensors from the HA entity registry. Only manually added device sensors can be removed. Summary and scanner sensors are protected and previous HomeSentinel suppression settings are ignored. Navigation and filters stay visible while scrolling. Narrow filter bars scroll horizontally. Recreate device sensors from device details. Profiles, history, recorder data and references in automations stay unchanged. Automatic sensors report online and unknown addresses, scanner count, receptions per scanner and database size.
+
+## Retention and privacy
+
+SQLite contains plain local identifiers. Visits, events and learning summaries default to 30 days, signal history to 7 days at 30-second resolution, anonymous daily counts to 365 days. Settings are independent. Shorter retention deletes older records. Profiles and maps persist until removed. Data export includes profiles, settings and maps. Import merges profiles, replaces maps and optionally restores settings. Use a full HA backup for historical records. Clearing local data pauses collection. HA recorder, entity registry and backups remain separate. Diagnostic output contains counts and health only.
+
+Address changes can split a device into multiple records. Company IDs may describe the payload vendor. Address type depends on the receiver. A scanner still reported as running may stop delivering measurements. This build has been tested with simulated data. Production hardware validation and Wi-Fi functionality remain outside this build.
+
+## Map update 0.9.1
+
+Upgrade directly from 0.8.2 using the steps above. Existing maps and settings are retained. Live and replay show category tags at the strongest mapped receiver with up to five tags per scanner and a scrollable device list. Tap a tag outside edit mode or select a list entry to isolate it. Clear selection returns to the overview. Last sightings uses the most recent 500 visits. Ignored devices are hidden by default.
+
+Enable estimates only after calibrating your receivers and map scale. Estimates apply to Own profiles. One receiver gives rings for a selected device, two can yield alternative intersections, and three or more give an approximate fit with a heuristic uncertainty circle. Readings are grouped within ten seconds of the latest live sample or by replay interval. Poor geometry, inconsistent distances and off-map estimates revert to receiver tags. No external map provider is contacted.

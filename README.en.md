@@ -1,4 +1,4 @@
-# HomeSentinel 0.10.0 · Bluetooth
+# HomeSentinel 0.11.0 · Bluetooth
 
 [Deutsche Anleitung](README.de.md)
 
@@ -12,7 +12,7 @@ HomeSentinel records BLE observations from Home Assistant's existing Bluetooth s
 
 [![Open HomeSentinel in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![Set up HomeSentinel in Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.10.0/HomeSentinel-0.10.0.zip) and install manually.
+**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.11.0/HomeSentinel-0.11.0.zip) and install manually.
 
 ## Installation and direct upgrade from 0.2.2 or later
 
@@ -62,3 +62,11 @@ Start a fresh session after upgrading. You can pause, resume, extend by 24 hours
 Classification requires at least 24 hours of observation, including at least four hours each of daytime and night (22:00–06:00 HA local time). Pauses and periods without an available included scanner do not count toward coverage. “Night only” applies to the selected session. Classifications never assign profile categories automatically.
 
 **Upgrading from 0.9.2** Back up Home Assistant before updating and restart it afterwards. Earlier sessions retain their counters. Missing intervals cannot be reconstructed. Advanced options now allow separate retention periods for visits by own and known devices (0 means unlimited) and for scanner changes. Shortening retention deletes older data.
+
+## Scanners
+
+Open **HomeSentinel → Scanners** to see available Bluetooth receivers and previously configured sources. **Enabled** controls which scanners HomeSentinel uses. Excluded scanners remain selectable. This does not affect other Bluetooth integrations. Live readings show the number of addresses and strongest current signal per active receiver.
+
+Expand **Thresholds and calibration** on any scanner. Minimum RSSI filters weak signals (default −90 dBm). The alert threshold controls the `signal_high` event (default −70 dBm). The summary includes the current mode offset. Adjust the reference signal, signal offset, attenuation and smoothing as needed. Clear a field to inherit its default.
+
+Change several receivers and click **Save** once. HA reloads the integration, which may briefly interrupt the display. For global defaults, open **Settings → Devices & services → HomeSentinel → Configure**.

@@ -22,6 +22,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .config_flow import validated_options
 from .registry import owned, sensor_options
+from .scanners import apply_changes
+from .scanners import inventory as scanner_inventory
 from .store import (
     CATEGORIES,
     MODES,
@@ -41,7 +43,7 @@ except ImportError:
 
 
 DOMAIN = "homesentinel"
-URL = "/homesentinel-assets/panel-0100.js"
+URL = "/homesentinel-assets/panel-0110.js"
 
 
 @websocket_api.websocket_command({vol.Required("type"): "homesentinel/status"})
@@ -56,7 +58,7 @@ def status(hass, connection, msg):
         msg["id"],
         {
             **runtime.data,
-            "backend_version": "0.10.0",
+            "backend_version": "0.11.0",
             "entities": runtime.inventory(),
         },
     )
@@ -159,6 +161,7 @@ async def async_setup(hass, config):
                         "extend",
                         "drop_run",
                         "classify",
+                        "scanners",
                     )
                 ),
                 vol.Optional("value"): object,
@@ -346,9 +349,11 @@ async def async_setup_entry(hass, entry):
 
     async def refresh():
         now = time()
+        receivers = list(bluetooth.async_current_scanners(hass))
+        names = {**tracker.scanners, **{s.source: s.name for s in receivers}}
         scanners = {
             s.source: s.name
-            for s in bluetooth.async_current_scanners(hass)
+            for s in receivers
             if s.source not in options.get("excluded", [])
             and getattr(s, "scanning", True)
         }
@@ -407,6 +412,8 @@ async def async_setup_entry(hass, entry):
             "until": tracker.until,
             "scanners": tracker.scanners.copy(),
             "active": scanners,
+            "scanner_settings": scanner_inventory(options, names),
+            "threshold_delta": options.get(tracker.mode + "_delta", 0),
             "offline": list(tracker.offline),
             "live": live,
             "cutoffs": {
@@ -449,6 +456,18 @@ async def async_setup_entry(hass, entry):
     async def control(action, value):
         nonlocal tracker
         restored = None
+        if action == "scanners":
+            names = {
+                **tracker.scanners,
+                **{s.source: s.name for s in bluetooth.async_current_scanners(hass)},
+            }
+            try:
+                changed = apply_changes(entry.options, names, value)
+            except ValueError as exc:
+                raise HomeAssistantError(str(exc)) from exc
+            if changed != dict(entry.options):
+                hass.config_entries.async_update_entry(entry, options=changed)
+            return
         if action in ("pause", "resume", "extend"):
             await flush()
             try:
@@ -588,7 +607,6 @@ async def async_setup_entry(hass, entry):
         sidebar_title="HomeSentinel" if entry.options.get("sidebar", True) else None,
         sidebar_icon="homesentinel:beacon",
         module_url=URL,
-        config_panel_domain=DOMAIN,
         require_admin=True,
     )
     hass.data[DOMAIN] = coordinator

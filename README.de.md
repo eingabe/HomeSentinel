@@ -1,4 +1,4 @@
-# HomeSentinel 0.10.0 · Bluetooth
+# HomeSentinel 0.11.0 · Bluetooth
 
 [English guide](README.en.md) · [Teststand](ROADMAP.md)
 
@@ -12,7 +12,7 @@ HomeSentinel bündelt BLE-Sichtungen aus Home Assistant. Die Daten bleiben lokal
 
 [![HomeSentinel im Marketplace öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![HomeSentinel in Home Assistant einrichten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.10.0/HomeSentinel-0.10.0.zip) und manuell installieren.
+**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.11.0/HomeSentinel-0.11.0.zip) und manuell installieren.
 
 ## Installation und Update ab 0.2.2
 
@@ -148,3 +148,11 @@ Starte nach dem Update eine neue Lernphase. Du kannst sie pausieren, fortsetzen,
 Für eine Einstufung braucht HomeSentinel mindestens 24 Stunden Beobachtung mit mindestens vier Stunden tagsüber und vier Stunden nachts (22–6 Uhr in der HA-Zeitzone). Pausen und Zeiten ohne verfügbaren ausgewählten Scanner zählen nicht zur Beobachtung. „Nur nachts“ gilt allein für die ausgewählte Phase. Die Einstufung setzt keine Kategorie automatisch.
 
 **Update von 0.9.2** Sichere Home Assistant vor dem Update und starte ihn danach neu. Alte Lernphasen behalten ihre Zähler. Fehlende Zeitintervalle lassen sich nicht rekonstruieren. Für eigene und bekannte Geräte kannst du die Besuchsdaten separat aufbewahren (0 bedeutet unbegrenzt). Auch Scannerwechsel haben eine eigene Frist. Kürzere Fristen löschen ältere Daten.
+
+## Scanner
+
+Unter **HomeSentinel → Scanner** siehst du die verfügbaren Bluetooth-Empfänger und bereits konfigurierte Quellen. Der Haken **Aktiv** bestimmt, welche Scanner HomeSentinel berücksichtigt. Ein ausgeschlossener Scanner bleibt auswählbar. Andere Bluetooth-Integrationen sind davon unabhängig. Die Live-Anzeige zeigt je aktivem Scanner die Anzahl empfangener Adressen und die stärkste aktuelle Signalstärke.
+
+Öffne **Schwellwerte und Kalibrierung** am gewünschten Scanner. Die Erfassungsgrenze filtert schwache Signale (Vorgabe −90 dBm). Die Meldeschwelle steuert das Ereignis `signal_high` (Vorgabe −70 dBm). Die Übersicht berücksichtigt den Zuschlag des aktuellen Modus. Passe bei Bedarf Referenzsignal, Signalkorrektur, Dämpfung und Glättung an. Leere Felder verwenden wieder den jeweiligen Standard.
+
+Ändere mehrere Scanner und klicke einmal auf **Speichern**. HA lädt die Integration danach neu. Währenddessen kann die Anzeige kurz unterbrochen sein. Globale Vorgaben erreichst du unter **Einstellungen → Geräte & Dienste → HomeSentinel → Konfigurieren**.

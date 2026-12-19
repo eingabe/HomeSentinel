@@ -104,6 +104,7 @@ class Options(config_entries.OptionsFlow):
             *old.get("excluded", []),
             *old.get("floors", {}),
             *old.get("limits", {}),
+            *old.get("calibration", {}),
         ]:
             sources.setdefault(src, src)
         if not sources:

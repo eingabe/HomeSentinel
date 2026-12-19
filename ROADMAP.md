@@ -1,4 +1,4 @@
-# HomeSentinel · Stand 0.10.0
+# HomeSentinel · Stand 0.11.0
 
 ## Lokal umgesetzt
 
@@ -28,3 +28,6 @@ Optionales WLAN-Modul erst nach Abnahme des Bluetooth-Betriebs.
 - Lernphasen mit Pausen, Vergleich, Empfangszeiten und Mehrfachzuordnung
 - Nachladbare Historie, Stundenstatistik über gespeicherte Besuche und getrennte Aufbewahrungsfristen
 - Schema 5 und Übernahme alter Lernzähler aus 0.9.2 lokal getestet.
+
+## 0.11.0
+- Scanner direkt im Panel verwalten, Schwellwerte und Kalibrierung gesammelt speichern. HA-Optionsdialog wieder separat erreichbar.

@@ -48,6 +48,21 @@ class HomeSentinel extends HTMLElement{
     #tabs{border-bottom:1px solid var(--divider-color);padding:10px 0;gap:5px}
     #tabs button{border:0;font-weight:550}
     .danger{color:var(--error-color)}#extra{overflow-wrap:anywhere}
+    .receiver{display:block}
+    .receiver.changed{border-color:var(--primary-color)}
+    .receiverHead,.receiverGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:center}
+    .receiverHead{grid-template-columns:1.6fr 1fr 1.2fr auto}
+    .receiverHead span,.receiverGrid input{min-width:0}
+    .receiverHead label{display:flex;align-items:center;cursor:pointer}
+    .receiverHead input{width:20px;height:20px;accent-color:var(--primary-color)}
+    .receiver details{margin:8px 0 0}.receiver summary{color:var(--primary-color)}
+    .receiverGrid label{margin:6px 0;font-size:14px;line-height:1.3}
+    .primary{background:var(--primary-color);color:var(--text-primary-color,white)}
+    button:disabled{opacity:.55;cursor:default}
+    @container panel (max-width:720px){
+      .receiverHead,.receiverGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .receiverHead label{grid-column:2;grid-row:1;justify-self:end}
+    }
     .chart{display:flex;align-items:end;gap:3px;height:118px;margin:12px 0}
     .chart div{background:var(--primary-color);flex:1;border-radius:4px 4px 0 0}
     .viewport{overflow:auto;max-height:65vh;background:#132636;border-radius:14px}
@@ -148,9 +163,9 @@ class HomeSentinel extends HTMLElement{
     try{
       this.data=await this.ha.callWS({type:"homesentinel/status"});
       const {scanners,live,rows}=this.data;
-      const compatible=this.data.backend_version==="0.10.0";
+      const compatible=this.data.backend_version==="0.11.0";
       q("#build").className=compatible?"":"danger";
-      q("#build").textContent=compatible?"HomeSentinel 0.10.0":t("Oberfläche 0.10.0 · Backend ","UI 0.10.0 · Backend ")+(this.data.backend_version||t("älter als 0.10.0","older than 0.10.0"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
+      q("#build").textContent=compatible?"HomeSentinel 0.11.0":t("Oberfläche 0.11.0 · Backend ","UI 0.11.0 · Backend ")+(this.data.backend_version||t("älter als 0.11.0","older than 0.11.0"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
       q("#home output").textContent="";
       q("section").replaceChildren();
       for(const [label,n] of [["Scanner",Object.keys(scanners).length],[t("Aktive Adressen","Active addresses"),Object.keys(live).length],[t("Letzte Besuche","Recent visits"),rows.length]])add(add(q("section"),"div",label),"strong",n);
@@ -215,7 +230,7 @@ Object.assign(HomeSentinel.prototype,{
   setupViews(){
     const t=this.t,q=this.q;
     this.view=this.embedded||"home";
-    this.tabs={home:t("Übersicht","Overview"),devices:t("Geräte","Devices"),sensors:t("HA-Sensoren","HA sensors"),events:t("Ereignisse","Events"),stats:t("Statistik","Statistics"),learning:t("Lernphase","Learning"),map:t("Karten","Maps"),storage:t("Daten","Data")};
+    this.tabs={home:t("Übersicht","Overview"),devices:t("Geräte","Devices"),scanners:t("Scanner","Scanners"),sensors:t("HA-Sensoren","HA sensors"),events:t("Ereignisse","Events"),stats:t("Statistik","Statistics"),learning:t("Lernphase","Learning"),map:t("Karten","Maps"),storage:t("Daten","Data")};
     for(const [key,label] of Object.entries(this.tabs)){
       const btn=add(q("#tabs"),"button",label);btn.dataset.key=key;btn.onclick=()=>this.go(key)
     }
@@ -235,6 +250,8 @@ Object.assign(HomeSentinel.prototype,{
     if(action!=="track")await this.refresh()
   },
   go(key,address){
+    if(this.scannerDirty&&!confirm(this.t("Ungespeicherte Scanneränderungen verwerfen?","Discard unsaved scanner changes?")))return;
+    this.scannerDirty=false;
     if(this.mapDirty&&!confirm(this.t("Ungespeicherte Kartenänderungen verwerfen?","Discard unsaved map edits?")))return;
     this.mapDirty=false;clearInterval(this.play);this.play=null;
     this.scrollTop=0;this.view=key;this.addr=address;this.drawMap=null;
@@ -249,6 +266,7 @@ Object.assign(HomeSentinel.prototype,{
     q("#mode").value=d.mode;
     q("#phase").textContent=d.paused?t("Lernphase pausiert","Learning paused"):d.mode==="learning"?t("Läuft bis ","Until ")+this.date(d.until):d.mode==="disabled"?t("Erfassung pausiert","Collection paused"):d.mode==="maintenance"?t("Meldungen pausiert","Alerts paused"):"";
     if(key==="home"){this.render();return}
+    if(key==="scanners"&&!force&&x.children.length)return this.refreshScanners?.();
     if(key==="learning"&&x.children.length&&this.refreshLessons)return this.refreshLessons();
     if(key==="map"&&!force&&x.children.length){this.drawMap?.();return}
     if(!force&&x.children.length&&["device","storage"].includes(key))return;
@@ -257,6 +275,7 @@ Object.assign(HomeSentinel.prototype,{
     if(key==="map")return this.run(()=>this.mapView(x));
     if(key==="device")return this.run(()=>this.deviceView(x));
     if(key==="storage")return this.storageView(x);
+    if(key==="scanners")return this.scannerView(x);
     if(key==="sensors"){
       notice(x,t("Nur selbst hinzugefügte Gerätesensoren können gelöscht werden. Profil und Besuche bleiben erhalten. Verweise in Automatisierungen und Dashboards bleiben unverändert.","Only manually added device sensors can be deleted. Profiles, visits and references in automations and dashboards are retained."));
       const names={online:"Online",unknown:t("Unbekannt","Unknown"),database:"SQLite",scanners:t("Scannerzahl","Scanner count")};
@@ -340,7 +359,7 @@ Object.assign(HomeSentinel.prototype,{
       }finally{b.disabled=false}
     });
     if(exists)b.className="danger";
-    b.disabled=this.data.backend_version!=="0.10.0";
+    b.disabled=this.data.backend_version!=="0.11.0";
   },
   eventName(e){
     return this.t(({arrived:"Ankunft",departed:"Abwesenheit",unknown_device:"Unbekanntes Gerät",new_device:"Erstsichtung",returned:"Wiederkehr",dwell:"Mindestdauer erreicht",adapter_enter:"Scanner betreten",adapter_leave:"Scanner verlassen",scanner_changed:"Scannerwechsel",signal_high:"Signal hoch",signal_low:"Signal niedrig",scanner_online:"Scanner verfügbar",scanner_offline:"Scanner ausgefallen",mode_changed:"Moduswechsel",learning_finished:"Lernphase beendet"})[e]||e,e.replaceAll("_"," "))
@@ -792,6 +811,118 @@ HomeSentinel.prototype.learningView=function(x){
   compare.onchange=()=>this.run(refresh);
   this.refreshLessons=()=>this.run(refresh);
   this.refreshLessons()
+};
+
+HomeSentinel.prototype.scannerView=function(x){
+  const t=this.t,initial=this.data.scanner_settings;
+  if(!initial)return notice(x,t("Scanner-Einstellungen benötigen das aktuelle Backend.","Scanner settings require the current backend."));
+  const {defaults,rows}=initial;
+  const fields=[
+    ["floor",t("Erfassungsgrenze","Minimum RSSI"),"dBm",-127,0],
+    ["threshold",t("Meldeschwelle","Alert threshold"),"dBm",-127,0],
+    ["reference",t("Referenz bei 1 m","Reference at 1 m"),"dBm",-110,-1],
+    ["offset",t("Signalkorrektur","Signal offset"),"dB",-40,40],
+    ["attenuation",t("Dämpfungsfaktor","Attenuation"),"",1,8],
+    ["smoothing",t("Glättung","Smoothing"),"s",0,300]
+  ];
+  const bar=tools(x);bar.classList.add("pinned");
+  const count=add(bar,"small"),reset=add(bar,"button",t("Verwerfen","Discard"));
+  const save=add(bar,"button",t("Speichern","Save"));
+  save.className="primary";
+  notice(x,t("Aktiv gilt für HomeSentinel. Leere Felder übernehmen den angezeigten Standard. Die Erfassungsgrenze filtert schwache Signale. Beim Erreichen der Meldeschwelle kann eine Automation auslösen.","Enabled applies to HomeSentinel. Empty fields inherit the displayed defaults. Minimum RSSI filters weak signals. Reaching the alert threshold can trigger an automation."));
+  const form=add(x,"div"),cards=new Map();
+
+  let changes={},saving=false;
+  for(const [src,r] of Object.entries(rows).sort((a,b)=>a[1].name.localeCompare(b[1].name))){
+    const box=add(form,"article");box.className="receiver";
+    const head=add(box,"div");head.className="receiverHead";
+    const name=add(head,"span");add(name,"b",r.name);if(!r.name.includes(src))add(name,"small",src);
+    const live=add(head,"span"),limits=add(head,"span");
+    const toggle=add(head,"label",t("Aktiv","Enabled")),enabled=add(toggle,"input");
+    enabled.type="checkbox";enabled.checked=r.enabled;enabled.setAttribute("aria-label",r.name+" · "+toggle.textContent);
+    const details=add(box,"details");add(details,"summary",t("Schwellwerte und Kalibrierung","Thresholds and calibration"));
+    const grid=add(details,"div");grid.className="receiverGrid";
+    const inputs={};
+    for(const [k,label,unit,min,max] of fields){
+      const wrap=add(grid,"label",label+(unit?" ("+unit+")":""));
+      const input=inputs[k]=add(wrap,"input");
+      Object.assign(input,{type:"number",min,max,step:k==="floor"||k==="threshold"?"1":"any",placeholder:String(defaults[k]),value:r[k]??""});
+      input.name=k;
+      add(wrap,"small",t("Standard","Default")+" · "+defaults[k]+(unit?" "+unit:""));
+    }
+    const inherit=add(details,"button",t("Alle Werte auf Standard setzen","Reset all values to defaults"));
+    inherit.type="button";inherit.onclick=()=>{for(const n of Object.values(inputs))n.value="";update()};
+    cards.set(src,{box,enabled,live,limits,inputs,details});
+  }
+  if(!cards.size)notice(x,t("Keine Bluetooth-Scanner gefunden.","No Bluetooth scanners found."));
+  const update=()=>{
+    const d=this.data,delta=d.threshold_delta||0;
+    changes=Object.create(null);
+    let active=0;
+    for(const [src,c] of cards){
+      const r=rows[src],patch={};
+      if(c.enabled.checked)active++;
+      if(c.enabled.checked!==r.enabled)patch.enabled=c.enabled.checked;
+      for(const [k,n] of Object.entries(c.inputs)){
+        const v=n.value===""?null:n.valueAsNumber;
+        if(v!==(r[k]??null))patch[k]=v;
+      }
+      const changed=!!Object.keys(patch).length;
+      if(changed)changes[src]=patch;
+      c.box.classList.toggle("changed",changed);
+      const signals=Object.values(d.live).flat().filter(s=>s.source===src);
+      const on=Object.hasOwn(d.active,src);
+      c.live.replaceChildren();
+      add(c.live,on?"em":"b",!r.enabled?t("Ausgeschlossen","Excluded"):on?"● Online":"Offline");
+      add(c.live,"small",signals.length+" "+t("Adressen","addresses")+(signals.length?" · "+Math.max(...signals.map(s=>s.rssi))+" dBm":""));
+      const floor=c.inputs.floor.value||defaults.floor,threshold=Number(c.inputs.threshold.value||defaults.threshold)+delta;
+      c.limits.replaceChildren();
+      add(c.limits,"b",floor+" / "+threshold+" dBm");
+      add(c.limits,"small",t("Erfassung / Meldung","Minimum / alert")+(delta?" ("+(delta>0?"+":"")+delta+" dB)":""));
+      if(threshold<Number(floor))add(c.limits,"small",t("Meldeschwelle unter Erfassungsgrenze","Alert below minimum")).className="danger";
+    }
+    const n=Object.keys(changes).length;
+    this.scannerDirty=n>0||!!form.querySelector(":invalid");
+    count.textContent=active+" / "+cards.size+" "+t("aktiv","enabled")+(n?" · "+n+" "+t("geändert","changed"):"");
+    save.disabled=saving||!this.scannerDirty;reset.disabled=save.disabled;
+  }
+
+  form.oninput=update;
+  reset.onclick=()=>{this.scannerDirty=false;this.go("scanners")};
+  save.onclick=()=>this.run(async()=>{
+    if(saving)return;
+    for(const c of cards.values())for(const n of Object.values(c.inputs)){
+      if(!n.validity.valid){c.details.open=true;n.reportValidity();return}
+    }
+    if(!Object.keys(changes).length)return;
+    if(![...cards.values()].some(c=>c.enabled.checked)&&!confirm(t("Alle Scanner für HomeSentinel deaktivieren?","Disable all scanners for HomeSentinel?")))return;
+    saving=true;form.inert=true;update();
+    try{
+      await this.ha.callService("homesentinel","control",{action:"scanners",value:changes});
+      if(!form.isConnected)return;
+      this.scannerDirty=false;
+      if(this.view==="scanners"){
+        this.q("#message").textContent="";
+        count.textContent=t("Gespeichert · neu laden …","Saved · reloading …");
+        let attempts=0;
+        const refreshBeforeSave=this.refreshScanners;
+        this.refreshScanners=()=>{
+          const latest=this.data.scanner_settings?.rows;
+          if(Object.entries(changes).every(([src,patch])=>Object.entries(patch).every(([k,v])=>(latest?.[src]?.[k]??null)===v))){
+            this.updateView(true);
+          }else if(++attempts>=3){
+            this.refreshScanners=refreshBeforeSave;saving=false;form.inert=false;update();
+            this.q("#message").textContent=t("Übernahme nicht bestätigt. Bitte Werte prüfen.","Changes not confirmed. Please verify the settings.");
+          }
+        };
+      }
+    }catch(e){saving=false;form.inert=false;update();throw e}
+  });
+  this.refreshScanners=()=>{
+    if(!saving&&!this.scannerDirty&&!form.querySelector("details[open]")&&JSON.stringify(initial)!==JSON.stringify(this.data.scanner_settings))return this.updateView(true);
+    if(!saving)update()
+  };
+  update()
 };
 
 if(!customElements.get("homesentinel-panel"))customElements.define("homesentinel-panel",HomeSentinel);

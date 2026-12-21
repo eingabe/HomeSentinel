@@ -163,9 +163,9 @@ class HomeSentinel extends HTMLElement{
     try{
       this.data=await this.ha.callWS({type:"homesentinel/status"});
       const {scanners,live,rows}=this.data;
-      const compatible=this.data.backend_version==="0.12.0";
+      const compatible=this.data.backend_version==="0.12.1";
       q("#build").className=compatible?"":"danger";
-      q("#build").textContent=compatible?"HomeSentinel 0.12.0":t("Oberfläche 0.12.0 · Backend ","UI 0.12.0 · Backend ")+(this.data.backend_version||t("älter als 0.12.0","older than 0.12.0"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
+      q("#build").textContent=compatible?"HomeSentinel 0.12.1":t("Oberfläche 0.12.1 · Backend ","UI 0.12.1 · Backend ")+(this.data.backend_version||t("älter als 0.12.1","older than 0.12.1"))+t(" · Integrationsordner vollständig ersetzen und Home Assistant neu starten."," · Replace the entire integration folder and restart Home Assistant.");
       q("#home output").textContent="";
       q("section").replaceChildren();
       for(const [label,n] of [["Scanner",Object.keys(scanners).length],[t("Aktive Adressen","Active addresses"),Object.keys(live).length],[t("Letzte Besuche","Recent visits"),rows.length]])add(add(q("section"),"div",label),"strong",n);
@@ -264,7 +264,7 @@ Object.assign(HomeSentinel.prototype,{
     q("#home").hidden=key!=="home";
     for(const b of q("#tabs").children)b.setAttribute("aria-pressed",b.dataset.key===(key==="device"?"devices":key));
     q("#mode").value=d.mode;
-    q("#phase").textContent=d.paused?t("Lernphase pausiert","Learning paused"):d.mode==="learning"?t("Läuft bis ","Until ")+this.date(d.until):d.mode==="disabled"?t("Erfassung pausiert","Collection paused"):d.mode==="maintenance"?t("Meldungen pausiert","Alerts paused"):"";
+    q("#phase").textContent=d.paused?t("Lernphase pausiert","Learning paused"):d.catchup_until?t("Nachmessung bis spätestens ","Catching up until at most ")+this.date(d.catchup_until):d.mode==="learning"?t("Läuft bis ","Until ")+this.date(d.until):d.mode==="disabled"?t("Erfassung pausiert","Collection paused"):d.mode==="maintenance"?t("Meldungen pausiert","Alerts paused"):"";
     if(key==="home"){this.render();return}
     if(key==="scanners"&&!force&&x.children.length)return this.refreshScanners?.();
     if(key==="learning"&&x.children.length&&this.refreshLessons)return this.refreshLessons();
@@ -368,7 +368,7 @@ Object.assign(HomeSentinel.prototype,{
       }finally{b.disabled=false}
     });
     if(exists)b.className="danger";
-    b.disabled=this.data.backend_version!=="0.12.0";
+    b.disabled=this.data.backend_version!=="0.12.1";
   },
   eventName(e){
     return this.t(({arrived:"Ankunft",departed:"Abwesenheit",unknown_device:"Unbekanntes Gerät",new_device:"Erstsichtung",returned:"Wiederkehr",dwell:"Mindestdauer erreicht",adapter_enter:"Scanner betreten",adapter_leave:"Scanner verlassen",scanner_changed:"Scannerwechsel",signal_high:"Signal hoch",signal_low:"Signal niedrig",scanner_online:"Scanner verfügbar",scanner_offline:"Scanner ausgefallen",mode_changed:"Moduswechsel",learning_finished:"Lernphase beendet"})[e]||e,e.replaceAll("_"," "))
@@ -782,7 +782,7 @@ HomeSentinel.prototype.learningView=function(x){
     const sid=Number(choose.value);
     actions.replaceChildren();
     if(live){
-      this.btn(actions,d.paused?t("Fortsetzen","Resume"):t("Pausieren","Pause"),()=>this.control(d.paused?"resume":"pause",true));
+      if(!d.catchup_until)this.btn(actions,d.paused?t("Fortsetzen","Resume"):t("Pausieren","Pause"),()=>this.control(d.paused?"resume":"pause",true));
       this.btn(actions,t("Um 24 h verlängern","Extend by 24 h"),()=>this.control("extend",true));
       this.btn(actions,t("Beenden","Finish"),()=>this.control("mode","normal"))
     }else this.btn(actions,t("Lernphase starten","Start learning"),async()=>{choose.replaceChildren();selected.clear();await this.control("mode","learning")});
@@ -790,7 +790,7 @@ HomeSentinel.prototype.learningView=function(x){
       if(confirm(date(sid)+" · "+t("Nur diese Lerndaten endgültig löschen?","Permanently delete only this learning session?"))){selected.clear();await this.control("drop_run",sid)}
     }).className="danger";
     if(!sid){
-      summary.replaceChildren();notice(summary,t("Keine gespeicherten Lernphasen. Während der Lernphase bleiben reguläre Meldungen stumm.","No stored sessions. Regular alerts are muted during learning."));
+      summary.replaceChildren();notice(summary,t("Keine gespeicherten Lernphasen. Reguläre Meldungen sind bis zum geplanten Ende stumm.","No stored sessions. Regular alerts are muted until the scheduled end."));
       rows=[];run=null;prior=null;render();return
     }
     const [report,other]=await Promise.all([this.read("lesson",{start:sid}),compare.value?this.read("lesson",{start:Number(compare.value)}):null]);
@@ -799,7 +799,14 @@ HomeSentinel.prototype.learningView=function(x){
     const sources=new Set(rows.flatMap(r=>Object.keys(r.sources)));
     choices(scanner,[["",t("Alle Scanner","All scanners")],...[...sources].map(s=>[s,d.scanners[s]||s])]);
     summary.replaceChildren();
-    if(live&&sid===d.learning_start){
+    const current=live&&sid===d.learning_start;
+    const catchingUp=current&&d.catchup_until;
+    if(catchingUp&&run){
+      const missing=Math.max(0,Math.ceil(86400-run.observed));
+      notice(summary,t("Fehlende Beobachtungszeit · ","Observation time still needed · ")+duration(missing)+
+        t(". Reguläre Meldungen sind wieder aktiv. Die Lernphase endet bei 24 Stunden Beobachtung, spätestens um ",
+          ". Regular alerts are active again. Learning ends at 24 hours of observation or by ")+date(d.catchup_until)+".")
+    }else if(current){
       const now=d.paused||Date.now()/1000,remain=Math.max(0,d.until-now),pct=Math.min(100,100*(now-sid)/Math.max(1,d.until-sid));
       const progress=add(summary,"progress");progress.max=100;progress.value=pct;progress.style="width:100%;accent-color:var(--primary-color)";
       add(summary,"p",(d.paused?t("Pausiert","Paused"):t("Läuft","Running"))+" · "+pct.toFixed(1)+" % · "+duration(remain)+t(" übrig"," left")+(d.paused?"":" · "+date(d.until)))
@@ -808,7 +815,13 @@ HomeSentinel.prototype.learningView=function(x){
     entry(summary,[date(sid),date(run?.finish)],[rows.length+t(" Adressen"," addresses"),unknown+t(" unbekannt"," unknown"),(rows.length-unknown)+t(" zugeordnet"," classified")],[sources.size+t(" empfangende Scanner"," receiving scanners"),rows.filter(r=>r.visits===1).length+t(" einmalig"," single visit"),rows.filter(r=>r.visits>1).length+t(" mehrfach"," multiple visits")]);
     if(run){
       add(summary,"p",t("Beobachtungszeit · Tag / Nacht ","Observed time · day / night ")+duration(run.observed-run.night)+" / "+duration(run.night));
-      if(run.legacy||run.observed<86400||Math.min(run.night,run.observed-run.night)<14400)notice(summary,run.legacy?t("Ältere Lernphase mit unvollständigen Messdaten.","Older session with incomplete measurements."):t("Einstufung ab 24 h Beobachtung mit mindestens 4 h am Tag und 4 h nachts. Nachtzeit 22–6 Uhr. Reguläre Meldungen sind während der Lernphase stumm.","Patterns require 24 h of observation with at least 4 h each of daytime and night (22–06). Regular alerts are muted during learning."))
+      if(run.legacy)notice(summary,t("Ältere Lernphase mit unvollständigen Messdaten.","Older session with incomplete measurements."));
+      else if(!catchingUp&&(run.observed<86400||Math.min(run.night,run.observed-run.night)<14400)){
+        let hint=t("Einstufung ab 24 h Beobachtung mit mindestens 4 h am Tag und 4 h nachts (22–6 Uhr).","Patterns require 24 h of observation with at least 4 h each of daytime and night (22:00–06:00).");
+        if(current&&d.one_day)hint+=t(" Bei kurzen Ausfällen misst HomeSentinel bis zu 15 Minuten nach. Bei längeren Lücken kannst du vor Ablauf um 24 h verlängern."," HomeSentinel can make up short gaps for up to 15 minutes. For longer gaps, extend by 24 h before the session ends.");
+        if(current)hint+=t(" Reguläre Meldungen sind bis zum geplanten Ende stumm."," Regular alerts are muted until the scheduled end.");
+        notice(summary,hint)
+      }
     }
     if(prior){
       const ids=new Set(rows.map(r=>r.address)),same=rows.filter(r=>prior.has(r.address)).length;

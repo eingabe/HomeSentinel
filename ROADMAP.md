@@ -1,4 +1,4 @@
-# HomeSentinel · Stand 0.12.0
+# HomeSentinel · Stand 0.12.1
 
 ## Lokal umgesetzt
 
@@ -34,3 +34,6 @@ Optionales WLAN-Modul erst nach Abnahme des Bluetooth-Betriebs.
 
 ## 0.12.0
 - Zeitraumabfrage für vollständige Aufenthalte mit Geräteübersicht, Einzelzeiten und Export.
+
+## 0.12.1
+- Kurze Empfangslücken bei eintägigen Lernphasen nachholen und Pausen vollständig aus der Beobachtungszeit ausnehmen ([#1](https://github.com/eingabe/HomeSentinel/issues/1)).

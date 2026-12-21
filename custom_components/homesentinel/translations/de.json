@@ -56,6 +56,9 @@
         }
       },
       "advanced": {
+        "data_description": {
+          "learn_days": "Bei einem Tag sind 24 Stunden Beobachtung n\u00f6tig. Kurze L\u00fccken werden bis zu 15 Minuten lang nachgeholt, ohne die Stummschaltung zu verl\u00e4ngern."
+        },
         "title": "Erweitert und Aufbewahrung",
         "data": {
           "adapter_timeout": "Scanner verlassen nach (s)",

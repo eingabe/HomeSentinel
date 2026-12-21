@@ -1,4 +1,4 @@
-# HomeSentinel 0.12.0 · Bluetooth
+# HomeSentinel 0.12.1 · Bluetooth
 
 [English guide](README.en.md) · [Teststand](ROADMAP.md)
 
@@ -12,7 +12,7 @@ HomeSentinel bündelt BLE-Sichtungen aus Home Assistant. Die Daten bleiben lokal
 
 [![HomeSentinel im Marketplace öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![HomeSentinel in Home Assistant einrichten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.12.0/HomeSentinel-0.12.0.zip) und manuell installieren.
+**Repository nicht gefunden?** Als benutzerdefiniertes Repository `https://github.com/eingabe/HomeSentinel` mit dem Typ **Integration** hinzufügen. Alternativ die [ZIP-Datei herunterladen](https://github.com/eingabe/HomeSentinel/releases/download/v0.12.1/HomeSentinel-0.12.1.zip) und manuell installieren.
 
 ## Installation und Update ab 0.2.2
 
@@ -65,7 +65,7 @@ Für die Kalibrierung ein eigenes Gerät in einem Meter Entfernung messen. Pro S
 
 ## Betriebsmodi und Automatisierungen
 
-Die Modusauswahl ist auch eine HA-Select-Entität. Die internen Werte sind `normal`, `away`, `night`, `learning`, `maintenance` und `disabled`. Wartung und Lernphase erfassen weiter, reguläre Meldungen sind pausiert. Deaktiviert stoppt die Erfassung. Ignorierte Profile erzeugen keine regulären HA-Meldungen. Beim Start und nach einer Optionsänderung bleibt die erste Offline-Frist stumm. Es findet kein Nachversand statt.
+Die Modusauswahl ist auch eine HA-Select-Entität. Die internen Werte sind `normal`, `away`, `night`, `learning`, `maintenance` und `disabled`. Wartung und Lernphase erfassen weiter. Reguläre Meldungen pausieren während der Wartung und bis zum geplanten Ende der Lernphase. Deaktiviert stoppt die Erfassung. Ignorierte Profile erzeugen keine regulären HA-Meldungen. Beim Start und nach einer Optionsänderung bleibt die erste Offline-Frist stumm. Es findet kein Nachversand statt.
 
 Alle Benachrichtigungen steuerst du mit HA-Automatisierungen. Unter Entwicklerwerkzeuge → Ereignisse auf `homesentinel_event` hören. Das Feld `event` bestimmt die Art des Ereignisses. Verfügbar sind außerdem `ts`, `address`, `source`, `rssi`, `previous`, `mode`, `alias` und `category`. Nicht anwendbare Felder können leer sein.
 
@@ -141,11 +141,15 @@ Die Option „Eigene Geräte schätzen“ ist standardmäßig aus. Vor der Nutzu
 
 ## Lernphasen in 0.10.0
 
-Starte nach dem Update eine neue Lernphase. Du kannst sie pausieren, fortsetzen, um jeweils 24 Stunden verlängern oder beenden. Reguläre Meldungen bleiben während der Lernphase stumm. Wähle eine frühere Phase zum Vergleich aus. In den Gerätedetails siehst du die Meldungen nach Stunde, die beteiligten Scanner und die minimale, mittlere und maximale Signalstärke. Per Mehrfachauswahl änderst du die Kategorie mehrerer Adressen unter Beibehaltung der Namen und Beschreibungen. Exportiere die Ergebnisse bei Bedarf als JSON, bevor du eine abgeschlossene Phase löschst.
+Starte nach dem Update eine neue Lernphase. Du kannst sie pausieren, fortsetzen, um jeweils 24 Stunden verlängern oder beenden. Reguläre Meldungen bleiben bis zum geplanten Ende der Lernphase stumm. Wähle eine frühere Phase zum Vergleich aus. In den Gerätedetails siehst du die Meldungen nach Stunde, die beteiligten Scanner und die minimale, mittlere und maximale Signalstärke. Per Mehrfachauswahl änderst du die Kategorie mehrerer Adressen unter Beibehaltung der Namen und Beschreibungen. Exportiere die Ergebnisse bei Bedarf als JSON, bevor du eine abgeschlossene Phase löschst.
 
 **1.200 Meldungen in 10 Minuten können zu einem einzigen Besuch gehören.** Gleichzeitige Empfangsintervalle mehrerer Scanner zählen bei der geschätzten Dauer nur einmal. Die eingestellte Besuchspause trennt Besuche. Nach dem Fortsetzen beginnt ein neuer Abschnitt. Eine wechselnde Bluetooth-Adresse kann eine neue Zeile erzeugen.
 
 Für eine Einstufung braucht HomeSentinel mindestens 24 Stunden Beobachtung mit mindestens vier Stunden tagsüber und vier Stunden nachts (22–6 Uhr in der HA-Zeitzone). Pausen und Zeiten ohne verfügbaren ausgewählten Scanner zählen nicht zur Beobachtung. „Nur nachts“ gilt allein für die ausgewählte Phase. Die Einstufung setzt keine Kategorie automatisch.
+
+**Eintägige Lernphase ab 0.12.1** Fehlen nach einem Tag nur wenige Sekunden oder Minuten Beobachtung, misst HomeSentinel automatisch weiter. Voraussetzung sind je vier erfasste Stunden am Tag und in der Nacht. Die Nachmessung endet, sobald 24 Stunden Beobachtung erreicht sind oder die Lücke bis spätestens 15 Minuten nach dem geplanten Ende nicht mehr zu schließen ist. Die Anzeige nennt die fehlende Beobachtungszeit und den spätesten Abschluss.
+
+Reguläre Ereignisse werden ab dem geplanten Ende wieder ausgegeben. Während der Nachmessung bleibt der Modus `learning`. Wenn deine Automation nur im Modus `normal` reagiert, greift sie erst nach dem tatsächlichen Abschluss. Dann wechselt HomeSentinel automatisch zu `normal` und sendet `learning_finished`. Bei längeren Ausfällen kannst du die Phase vor Ablauf um 24 Stunden verlängern. Bereits beendete und unvollständige ältere Phasen bleiben unverändert.
 
 **Update von 0.9.2** Sichere Home Assistant vor dem Update und starte ihn danach neu. Alte Lernphasen behalten ihre Zähler. Fehlende Zeitintervalle lassen sich nicht rekonstruieren. Für eigene und bekannte Geräte kannst du die Besuchsdaten separat aufbewahren (0 bedeutet unbegrenzt). Auch Scannerwechsel haben eine eigene Frist. Kürzere Fristen löschen ältere Daten.
 

@@ -1,4 +1,4 @@
-# HomeSentinel 0.12.0 · Bluetooth
+# HomeSentinel 0.12.1 · Bluetooth
 
 [Deutsche Anleitung](README.de.md)
 
@@ -12,7 +12,7 @@ HomeSentinel records BLE observations from Home Assistant's existing Bluetooth s
 
 [![Open HomeSentinel in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=eingabe&repository=HomeSentinel&category=integration) [![Set up HomeSentinel in Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=homesentinel)
 
-**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.12.0/HomeSentinel-0.12.0.zip) and install manually.
+**Repository not found?** Add `https://github.com/eingabe/HomeSentinel` as a custom repository of type **Integration**. Alternatively, [download the ZIP](https://github.com/eingabe/HomeSentinel/releases/download/v0.12.1/HomeSentinel-0.12.1.zip) and install manually.
 
 ## Installation and direct upgrade from 0.2.2 or later
 
@@ -37,7 +37,7 @@ For Maps, upload a floor plan, set its width in metres or calibrate two points. 
 
 ## Automations and cards
 
-Use the mode select entity with normal, away, night, learning, maintenance and disabled. Away and night offsets adjust alert thresholds. Learning and maintenance mute regular alerts. Disabled stops collection. Configure all notifications in HA. Listen for homesentinel_event and filter on event, category, source or mode. Payload also includes address, alias, previous, rssi and ts. Supported events are arrived, departed, new_device, unknown_device, returned, dwell, adapter_enter, adapter_leave, scanner_changed, scanner_online, scanner_offline, signal_high, signal_low, mode_changed and learning_finished. See the [German guide](README.de.md) for a YAML example.
+Use the mode select entity with normal, away, night, learning, maintenance and disabled. Away and night offsets adjust alert thresholds. Regular alerts are muted during maintenance and until the scheduled end of learning. Disabled stops collection. Configure all notifications in HA. Listen for homesentinel_event and filter on event, category, source or mode. Payload also includes address, alias, previous, rssi and ts. Supported events are arrived, departed, new_device, unknown_device, returned, dwell, adapter_enter, adapter_leave, scanner_changed, scanner_online, scanner_offline, signal_high, signal_low, mode_changed and learning_finished. See the [German guide](README.de.md) for a YAML example.
 
 Dashboard cards use type custom:homesentinel-card. Set entities to an array of sensor IDs or specify view as home, map, stats or events for an admin panel. Use HA sensors to remove even renamed or stale HomeSentinel sensors from the HA entity registry. Only manually added device sensors can be removed. Summary and scanner sensors are protected and previous HomeSentinel suppression settings are ignored. Navigation and filters stay visible while scrolling. Narrow filter bars scroll horizontally. Recreate device sensors from device details. Profiles, history, recorder data and references in automations stay unchanged. Automatic sensors report online and unknown addresses, scanner count, receptions per scanner and database size.
 
@@ -55,11 +55,15 @@ Enable estimates only after calibrating your receivers and map scale. Estimates 
 
 ## Learning sessions in 0.10.0
 
-Start a fresh session after upgrading. You can pause, resume, extend by 24 hours at a time or stop. Regular alerts stay muted during learning. Choose a previous session to compare results. Expand a device to see hourly reports, receivers and minimum, mean and maximum signal strength. Select multiple addresses to change their category while keeping names and notes. Export the results as JSON before deleting a completed session if you need a copy.
+Start a fresh session after upgrading. You can pause, resume, extend by 24 hours at a time or stop. Regular alerts stay muted until the scheduled end of learning. Choose a previous session to compare results. Expand a device to see hourly reports, receivers and minimum, mean and maximum signal strength. Select multiple addresses to change their category while keeping names and notes. Export the results as JSON before deleting a completed session if you need a copy.
 
 **A device can send 1,200 reports in 10 minutes during a single visit.** Overlapping receiver intervals count once toward estimated reception time. The configured visit gap separates visits. Resuming starts a new segment. A rotating Bluetooth address can create a new row.
 
 Classification requires at least 24 hours of observation, including at least four hours each of daytime and night (22:00–06:00 HA local time). Pauses and periods without an available included scanner do not count toward coverage. “Night only” applies to the selected session. Classifications never assign profile categories automatically.
+
+**One-day sessions from 0.12.1** If a short observation gap remains after one day, HomeSentinel continues measuring automatically, provided at least four hours each of daytime and night have been recorded. It stops as soon as it reaches 24 observed hours or the gap can no longer be filled within 15 minutes of the scheduled end. The panel shows the missing observation time and latest possible finish.
+
+Regular events resume at the scheduled end. The mode stays `learning` during catch-up. Automations restricted to `normal` will only respond after the actual finish, when HomeSentinel switches to `normal` and emits `learning_finished`. For longer outages, extend the session by 24 hours before it ends. Completed sessions and incomplete legacy sessions stay unchanged.
 
 **Upgrading from 0.9.2** Back up Home Assistant before updating and restart it afterwards. Earlier sessions retain their counters. Missing intervals cannot be reconstructed. Advanced options now allow separate retention periods for visits by own and known devices (0 means unlimited) and for scanner changes. Shortening retention deletes older data.
 

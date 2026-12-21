@@ -56,6 +56,9 @@
         }
       },
       "advanced": {
+        "data_description": {
+          "learn_days": "One day requires 24 hours of observation. HomeSentinel can make up short gaps for up to 15 minutes without extending the alert mute."
+        },
         "title": "Advanced and retention",
         "data": {
           "adapter_timeout": "Scanner timeout (s)",

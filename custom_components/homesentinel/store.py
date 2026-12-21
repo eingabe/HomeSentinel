@@ -441,6 +441,15 @@ def manage(path, action, data):
             db.execute("VACUUM")
 
 
+MIN_OBSERVED = 24 * 3600
+MIN_DAY_NIGHT = 4 * 3600
+MAX_CATCHUP = 15 * 60
+
+
+def day_night_covered(run):
+    return min(run["night"], run["observed"] - run["night"]) >= MIN_DAY_NIGHT
+
+
 class Monitor(Tracker):
     def __init__(self, options, now, emit):
         super().__init__(options)
@@ -450,6 +459,7 @@ class Monitor(Tracker):
         self.paused = 0
         self.segment = 0
         self.learning = 0
+        self.one_day = False
         self.until = 0
         self.present = {}
         self.events = []
@@ -485,7 +495,9 @@ class Monitor(Tracker):
         control = event in ("mode_changed", "learning_finished")
         if control or (
             now >= self.warmup
-            and self.mode not in ("learning", "maintenance", "disabled")
+            and self.mode not in ("maintenance", "disabled")
+            # A short learning overrun must not prolong the alert mute.
+            and (self.mode != "learning" or (self.paused or now) >= self.until)
             and profile.get("category") != "ignored"
         ):
             self.emit(
@@ -506,7 +518,9 @@ class Monitor(Tracker):
             self.paused = 0
         if mode == "learning":
             self.segment = self.learning = now
-            self.until = now + self.options.get("learn_days", 7) * 86400
+            days = self.options.get("learn_days", 7)
+            self.one_day = days == 1
+            self.until = now + days * 86400
         if mode == "disabled":
             self.live.clear()
             self.present.clear()
@@ -515,6 +529,22 @@ class Monitor(Tracker):
         if old == "disabled":
             self.warmup = now + self.options.get("timeout", 120)
         self.record("mode_changed", now, previous=old)
+
+    def catchup_deadline(self, now, run):
+        """Return the fixed upper bound only while a short gap is recoverable."""
+        if (
+            self.mode != "learning"
+            or self.paused
+            or not self.one_day
+            or now < self.until
+            or not run
+            or run["legacy"]
+            or not day_night_covered(run)
+        ):
+            return 0
+        deadline = self.until + MAX_CATCHUP
+        missing = MIN_OBSERVED - run["observed"]
+        return deadline if 0 < missing <= deadline - now else 0
 
     def adjust(self, action, now):
         if self.mode != "learning":
@@ -526,6 +556,7 @@ class Monitor(Tracker):
             self.segment = now
             self.paused = 0
         elif action == "extend":
+            self.one_day = False
             self.until += 86400
         else:
             raise ValueError("Invalid phase change")
@@ -536,6 +567,7 @@ class Monitor(Tracker):
             "segment": self.segment,
             "mode": self.mode,
             "learning": self.learning,
+            "one_day": self.one_day,
             "until": self.until,
         }
 
@@ -705,11 +737,9 @@ def observe(db, session, now, options):
         (session, now, options.get("gap", 1800)),
     )
     tick = db.execute("SELECT tick FROM runs WHERE session=?", (session,)).fetchone()[0]
-    seconds = (
-        min(6, max(0, now - (tick or session)))
-        if options.get("_receiving", True)
-        else 0
-    )
+    # Never count the tail of a pause when the first resumed tick arrives.
+    baseline = max(tick or session, options.get("_segment", session))
+    seconds = min(6, max(0, now - baseline)) if options.get("_receiving", True) else 0
     db.execute(
         "UPDATE runs SET tick=?,finish=max(finish,?),observed=observed+?,night=night+? WHERE session=?",
         (now, now, seconds, seconds if hour < 6 or hour >= 22 else 0, session),
@@ -854,10 +884,7 @@ def learning_report(path, session, excluded=()):
                 end = max(last, end or last)
                 prev = segment
             item.update(duration=elapsed, visits=visits)
-            if (
-                run["observed"] < 86400
-                or min(run["night"], run["observed"] - run["night"]) < 4 * 3600
-            ):
+            if run["observed"] < MIN_OBSERVED or not day_night_covered(run):
                 continue
             item["status"] = (
                 "constant"

@@ -43,7 +43,7 @@ except ImportError:
 
 
 DOMAIN = "homesentinel"
-URL = "/homesentinel-assets/panel-0120.js"
+URL = "/homesentinel-assets/panel-0121.js"
 
 
 @websocket_api.websocket_command({vol.Required("type"): "homesentinel/status"})
@@ -58,7 +58,7 @@ def status(hass, connection, msg):
         msg["id"],
         {
             **runtime.data,
-            "backend_version": "0.12.0",
+            "backend_version": "0.12.1",
             "entities": runtime.inventory(),
         },
     )
@@ -279,6 +279,9 @@ async def async_setup_entry(hass, entry):
         tracker.mode = saved["mode"]
         tracker.learning = saved["learning"]
         tracker.until = saved["until"]
+        tracker.one_day = saved.get(
+            "one_day", tracker.until - tracker.learning == 86400
+        )
         tracker.paused = saved.get("paused", 0)
         tracker.segment = saved.get("segment", tracker.learning)
     last_info = {}
@@ -393,11 +396,6 @@ async def async_setup_entry(hass, entry):
                 hass, receive, address
             )
         options["_receiving"] = bool(scanners)
-        if tracker.mode == "learning" and not tracker.paused and now >= tracker.until:
-            await flush()
-            tracker.set_mode("normal", now)
-            tracker.record("learning_finished", now)
-            await job(manage, path, "mode", tracker.state())
         tracker.tick(now, scanners)
         rows = await flush()
         data = await job(
@@ -407,6 +405,20 @@ async def async_setup_entry(hass, entry):
             options.get("excluded", []),
             hass.config.time_zone,
         )
+        # Decide only after the final observation has been committed. Use the
+        # same coverage counters as the report, including on restart.
+        catchup_until = 0
+        if tracker.mode == "learning" and not tracker.paused and now >= tracker.until:
+            run = next(
+                (r for r in data["runs"] if r["session"] == tracker.learning), None
+            )
+            catchup_until = tracker.catchup_deadline(now, run)
+            if not catchup_until:
+                tracker.set_mode("normal", now)
+                tracker.record("learning_finished", now)
+                await job(manage, path, "mode", tracker.state())
+                rows = await flush()
+                data["events"] = await job(read_extra, path, "events")
         tracker.profiles = data["profiles"]
         tracker.history = data["stats"]
         tracker.unknown.intersection_update(tracker.history)
@@ -426,6 +438,8 @@ async def async_setup_entry(hass, entry):
             "paused": tracker.paused,
             "learning_start": tracker.learning,
             "until": tracker.until,
+            "catchup_until": catchup_until,
+            "one_day": tracker.one_day,
             "scanners": tracker.scanners.copy(),
             "active": scanners,
             "scanner_settings": scanner_inventory(options, names),
